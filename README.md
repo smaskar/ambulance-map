@@ -92,7 +92,8 @@ one on the department's own lists.
 - **Map**, one level at a time. Every level draws the geofences: the area inside them is tinted, and
   a place takes the colour of the best base within reach, so bare map is outside every geofence
   shown. The geofence of a base that needs a look is also outlined, while there are few enough to
-  read (100 for the state, 12 for a district).
+  read (100 for the state, 4 for a district: a district is drawn large, so its rings are large too, and
+  ten of them covered Palghar). Past that, a ring is drawn for the base under the pointer.
   1. *State:* the geofences of all bases, and one circle per district. The number is its ambulances
      off road.
   2. *District:* the geofences of the district's bases, one circle per taluka, and a dot for each
@@ -114,8 +115,14 @@ one on the department's own lists.
   town) are set side by side; before, one dot hid the others, which was a third of all bases. A base
   with no road status is drawn hollow with a broken edge, as the legend draws it.
 
-  Under the counts, the legend says what the shading is (within 40 km by road of a base) and what a
-  ring is (the 40 km area of a base with an ambulance off road).
+  Under the counts, the legend says what the shading is (within 40 km by road of a base, in the colour
+  of that base) and what a ring is (the 40 km area of a base with an ambulance off road). The swatch
+  beside "Shaded" is made of the colours on the map shown. The box opened by a tap goes away after a
+  few seconds, so it does not stay over the dots it names.
+
+  Names are tidied for the page only where the meaning is certain: one space before a bracket in a
+  taluka name ("Nagpur (Urban)"), and a village typed in capitals put in ordinary case ("PHC,
+  Amdapur"). Two spellings of one place ("Kalameshwar", "Kalmeshwar") are left as the lists give them.
 
   Circles that would cover one another, or cover a base that needs a look, are moved apart on screen.
   A thin line ties a moved circle to its true place.
@@ -125,8 +132,10 @@ one on the department's own lists.
   read as a gap in what was reported.
 - **Districts, then talukas, as ranked bars, worst first.** One bar per district or taluka: the number
   of 102 ambulances off road, with the share and the reasons beside it. Places with none off road are
-  named under the bars. It can be sorted by share or by name, and shown as a table instead. With
-  hourly readings the bar is the share inside 40 km and free, against a mark at the 30% floor.
+  named under the bars. It can be sorted by share or by name, and shown as a table instead. The number
+  beside a bar is what the bar shows: the count, or the share when the list is ordered by share. With
+  hourly readings the bar is the share inside 40 km and free, against a mark at the 30% floor, lowest
+  first. A district with 108 ambulances only (Mumbai) says so, in place of notes about 102 off road.
 - **Why ambulances are off road** (with hourly readings: **why ambulances are not available**). The
   ambulances that are not available are grouped by cause, one panel each: the reason in the inventory
   today, or with readings outside 40 km, off road, no reading, and on a case near base. A panel gives
@@ -137,7 +146,7 @@ one on the department's own lists.
   a wide screen the panels sit side by side; on a phone only the first starts open. The bar of the whole fleet that used to head this section is gone: it counted the 108 fleet,
   whose road status is not reported, and so read as if a quarter of the fleet were off the road.
 - **As a list**, folded under the panels. For the state: the ten talukas with the largest share of 102
-  ambulances off road. For a district or a taluka: its bases with an ambulance off road,
+  ambulances off road, with a button for all of them. For a district or a taluka: its bases with an ambulance off road,
   all-off-road bases first, each with the reason. Selecting an entry moves the map.
 
 The geofence is 40 km by road. Road distance is taken as straight-line distance × 1.3, so the circle
@@ -264,7 +273,7 @@ Matching happens on this machine. No base name, village name or other fleet deta
 | `presence/geocode.py` | Places bases by village name against the public place lists. |
 | `presence/report.py`, `page_template.html` | Figures and the page. |
 | `presence/simulate.py` | Invents a week of readings, for the demonstration only. |
-| `tests/` | 63 tests on synthetic data. |
+| `tests/` | 64 tests on synthetic data. |
 
 ## Open questions
 

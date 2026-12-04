@@ -242,13 +242,14 @@
          margin-right: 6px; flex: none; }
   .dot.c3 { background: none !important; border: 2px dashed var(--c3); }
   .dot.ring { background: none; border: 2px solid var(--c2); }
-  .dot.area { border-radius: 3px; background: var(--c0); opacity: .4; }
+  .dot.area { border-radius: 3px; width: 18px; opacity: .45; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--grid); vertical-align: top;
            overflow-wrap: anywhere; }
   th { color: var(--text-2); font-weight: 600; font-size: 13px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   td .small { display: block; color: var(--text-3); font-size: 12.5px; }
+  td .named { display: flex; align-items: baseline; }
   tr:last-child td { border-bottom: 0; }
   ul.plain { list-style: none; margin: 6px 0 0; padding: 0; }
   ul.plain li { padding: 7px 0; border-bottom: 1px solid var(--grid); }
@@ -593,6 +594,8 @@ function chooseTaluka(index, keepView) {
   render(true);
   if (!keepView) showMap();
 }
+// Only 102 has a road status. Where the place shown has no 102 ambulance, the page does not speak of ambulances off road.
+const no102 = () => !DATA.live && district >= 0 && !group().n[0];
 const group = () => taluka >= 0 ? DATA.talukas[taluka] : district < 0 ? DATA.state : DATA.districts[district];
 const talukasHere = () => district < 0 ? DATA.talukas : DATA.talukas.filter((t) => t.d === district);
 
@@ -679,15 +682,15 @@ function roadCell(row) {
   return cell(num(k[0]) + " of " + num(row.n[0]), true, k[1] ? num(k[1]) + " off road · " + pct(k[1], row.n[0]) : null);
 }
 function nameCell(row, label, onClick, colour) {
-  const td = el("td"), b = el("button", label, "linkish");
+  const td = el("td"), box = el("div", null, "named"), b = el("button", label, "linkish");
   b.type = "button"; b.addEventListener("click", onClick);
-  if (colour != null) td.append(dot(colour, (district < 0 ? DATA.districtLegend : DATA.talukaLegend)[colour]));
-  td.append(b);
+  if (colour != null) box.append(dot(colour, (district < 0 ? DATA.districtLegend : DATA.talukaLegend)[colour]));
+  box.append(b); td.append(box);
   return td;
 }
 // The order of the table. Worst first by default, so the places needing attention are at the top.
 const SORTS = DATA.live
-  ? [["worst", "Furthest from the floor first"], ["name", "A to Z"]]
+  ? [["worst", "Lowest share inside and free first"], ["name", "A to Z"]]
   : [["count", "Most off road first"], ["share", "Largest share off road first"], ["name", "A to Z"]];
 let order = SORTS[0][0];
 SORTS.forEach(([value, text]) => { const o = el("option", text); o.value = value; $("sort").append(o); });
@@ -697,7 +700,7 @@ function sorted(rows, all) {
     name: byName,
     count: (a, b) => off(b) - off(a) || offShare(b) - offShare(a) || byName(a, b),
     share: (a, b) => offShare(b) - offShare(a) || off(b) - off(a) || byName(a, b),
-    worst: all ? (a, b) => (b.talukas - b.met) - (a.talukas - a.met) || byName(a, b)
+    worst: all ? (a, b) => a.k[0] / total(a) - b.k[0] / total(b) || (b.talukas - b.met) - (a.talukas - a.met) || byName(a, b)
       : (a, b) => (a.share == null) - (b.share == null) || a.share - b.share || byName(a, b),
   };
   return rows.slice().sort(rules[order]);
@@ -711,8 +714,10 @@ function renderTable() {
   const open = (row) => all ? () => choose(row.i, true) : () => chooseTaluka(row.i);
   if (rowsFor !== String(district)) { everyRow = false; rowsFor = String(district); }
   const what = DATA.live ? "inside 40 km and free" : "102 ambulances off road";
-  $("h-table").textContent = (all ? "Districts" : "Talukas in " + DATA.districts[district].name) + ": " + what;
-  $("table-note").textContent = (asTable ? "" : DATA.live
+  const only108 = !DATA.live && !all && !DATA.districts[district].n[0];
+  $("h-table").textContent = (all ? "Districts" : "Talukas in " + DATA.districts[district].name) + (only108 ? "" : ": " + what);
+  $("table-note").textContent = only108 ? "This district has 108 ambulances only, and the 108 lists carry no road status. " +
+    "Select a taluka to see its bases on the map." : (asTable ? "" : DATA.live
       ? "The bar is the share of ambulances inside 40 km and free; the mark is the " + share(DATA.rules.pooled) + " floor. "
       : "The bar is the " + (order === "share" ? "share" : "number") + " of 102 ambulances off road. ") +
     (all ? "Select a district to see its talukas." : "Select a taluka to see its bases and geofences on the map.");
@@ -740,8 +745,11 @@ function fillRank(rows, all, open) {
           (row.met108 == null ? "" : " · 108: " + share(row.share108) + (row.met108 ? ", meets " : ", below ") + share(DATA.rules.floor108));
       const mark = el("span", null, "floor"); mark.style.left = 100 * DATA.rules.pooled + "%"; bar.append(mark);
     } else {
-      length = most ? size(row) / most : 0; value = num(off(row)) + " off road";
-      detail = pct(off(row), row.n[0]) + " of " + num(row.n[0]) + " on 102" + (reasons(row.why) ? " · " + reasons(row.why) : "");
+      // The number beside a bar is what the bar shows: the count, or the share when the list is ordered by share.
+      const byShare = order === "share";
+      length = most ? size(row) / most : 0; value = (byShare ? pct(off(row), row.n[0]) : num(off(row))) + " off road";
+      detail = (byShare ? num(off(row)) : pct(off(row), row.n[0])) + " of " + num(row.n[0]) + " on 102" +
+        (reasons(row.why) ? " · " + reasons(row.why) : "");
     }
     fill.style.width = Math.max(0, Math.min(1, length)) * 100 + "%";
     fill.style.background = DATA.live ? PAINT[row.c] : PAINT[2];
@@ -801,6 +809,7 @@ function fillTable(rows, all, open) {
   }
 }
 const MOST_LISTED = 10;
+let everyListed = false;
 function attentionItem(colour, legend, label, onClick, detail) {
   const li = el("li"), b = el("button", label, "linkish");
   b.type = "button"; b.addEventListener("click", onClick);
@@ -816,13 +825,19 @@ function renderAttention() {
       : DATA.talukas.filter(off).sort((a, b) => offShare(b) - offShare(a) || off(b) - off(a) || byName(a, b));
     $("h-attention").textContent = DATA.live ? "Talukas furthest below the " + share(DATA.rules.pooled) + " floor"
       : "Talukas with the largest share of 102 ambulances off road";
-    note.textContent = !short.length ? "" : (short.length > MOST_LISTED ? "The first " + MOST_LISTED + " of " : "All ") + num(short.length) +
+    const cut = !everyListed && short.length > MOST_LISTED + 2;
+    note.textContent = !short.length ? "" : (cut ? "The first " + MOST_LISTED + " of " : "All ") + num(short.length) +
       (DATA.live ? " talukas below the floor." : " talukas with an ambulance off road.") + " Select one to open it on the map.";
     if (!short.length) { list.replaceChildren(el("li", DATA.live ? "None at this check." : "None in the inventory.", "note")); return; }
-    list.replaceChildren(...short.slice(0, MOST_LISTED).map((t) => attentionItem(t.c, DATA.talukaLegend[t.c],
+    list.replaceChildren(...(cut ? short.slice(0, MOST_LISTED) : short).map((t) => attentionItem(t.c, DATA.talukaLegend[t.c],
       t.t + ", " + DATA.districts[t.d].name, () => chooseTaluka(t.i),
       DATA.live ? share(t.share) + " of " + num(total(t)) + " ambulances inside 40 km and free"
         : num(off(t)) + " of " + num(t.n[0]) + " on 102 off road (" + pct(off(t), t.n[0]) + ") · " + reasons(t.why))));
+    if (cut) {
+      const row = el("li"), more = el("button", "Show all " + num(short.length), "chip more");
+      more.type = "button"; more.addEventListener("click", () => { everyListed = true; renderAttention(); });
+      row.append(more); list.append(row);
+    }
     return;
   }
   const short = (s) => DATA.live ? -s[COUNTS][0] : s[COUNTS][1];
@@ -899,7 +914,11 @@ const unknownState = DATA.states.length - 1;  // "No reading" or "Status not rep
 const CHECK_CAUSES = [[2, "Away from its base, free or on a case."], [3, "Not running."],
   [4, "Nothing received in the hour before the check."], [1, "Working near its base."]];
 function causes() {
-  if (DATA.live) return CHECK_CAUSES.map(([state, hint]) => ({ label: DATA.states[state], hint, paint: STATE_PAINT[state],
+  // The simulation keeps the 102 ambulances the inventory lists as off road and invents some for 108, whose
+  // road status is not reported: the count is higher than on the page built from the lists, and says why.
+  const listed = ((group().ks || {})["102"] || [])[3] || 0, running = (hint, state) => state !== 3 || !DATA.simulated ? hint
+    : "Not running: " + num(listed) + " on 102 as the inventory lists, the rest invented for 108.";
+  if (DATA.live) return CHECK_CAUSES.map(([state, hint]) => ({ label: DATA.states[state], hint: running(hint, state), paint: STATE_PAINT[state],
     hollow: state === unknownState, ofRow: (row) => row.k[state], ofSite: (site) => site[COUNTS][state] }));
   const find = (why, name) => ((why || []).find((entry) => entry[0] === name) || [name, 0])[1];
   return group().why.map(([name]) => ({ label: name, hint: "", paint: PAINT[2], hollow: false,
@@ -921,14 +940,14 @@ function renderBoard() {
   const roomy = window.matchMedia("(min-width: 760px)").matches, most = MOST_LANE_ROWS[roomy ? "roomy" : "narrow"];
   const short = DATA.live ? all - g.k[0] : off(g);
   const place = level === "state" ? "" : " in " + (level === "taluka" ? g.t + ", " : "") + DATA.districts[district].name;
-  $("h-board").textContent = (DATA.live ? "Why ambulances are not available" : "Why ambulances are off road") + place;
+  $("h-board").textContent = (DATA.live ? "Why ambulances are not available" : no102() ? "Road status" : "Why ambulances are off road") + place;
   const open = level === "state" ? " Select a district to open it." : " Select a base to see it on the map.";
   $("board-note").textContent = DATA.live
     ? (short ? num(short) + " of " + num(all) + (short === 1 ? " ambulances was" : " ambulances were") + " not inside 40 km and free at the check (" + pct(short, all) + ")." + open
         : "Every ambulance here was inside 40 km and free at the check.")
     : (short ? num(short) + " of " + num(g.n[0]) + " ambulances on 102 " + (short === 1 ? "is" : "are") + " off road (" + pct(short, g.n[0]) + ")." + open
-        : g.n[0] ? "No ambulance on 102 is off road in the inventory." : "No ambulance on 102 here.") +
-      (g.n[1] ? " Road status of 108 is not reported." : "");
+        : g.n[0] ? "No ambulance on 102 is off road in the inventory." : "No 102 ambulance is based here.") +
+      (g.n[1] ? (g.n[0] ? " Road status of 108 is not reported." : " The 108 lists carry no road status, so nothing can be said of ambulances off road.") : "");
   const here = level === "state" ? [] : DATA.sites.filter((s) => taluka >= 0 ? s[TALUKA] === taluka : DATA.talukas[s[TALUKA]].d === district);
   const lanes = causes().filter((cause) => cause.ofRow(g)).map((cause) => ({ cause, count: cause.ofRow(g),
     items: (level === "state"
@@ -985,7 +1004,8 @@ function renderBoard() {
 // few dozen marks, which is what keeps the map readable.
 const troubled = (site) => site[COLOUR] === 1 || site[COLOUR] === 2;
 // Beyond these, outlines overlap too much to read and only the tint is drawn.
-const MOST_OUTLINES = { state: 100, district: 12, taluka: 1000 };
+// A district is drawn large, so its 40 km rings are large too: ten of them covered Palghar and said nothing.
+const MOST_OUTLINES = { state: 100, district: 4, taluka: 1000 };
 // The geofences of a set of bases. Each is painted flat into a see-through pane, worst colour first, so a place
 // takes the colour of the best base within 40 km by road of it and a place no base reaches stays bare. A base
 // that needs a look also gets its geofence outlined. Returns those bases, worst last.
@@ -1231,7 +1251,7 @@ function focusSite(site) {
 const ONLY_108 = "108 only, road status not reported";
 const TROUBLE = DATA.live ? "that needs a look" : "with an ambulance off road";
 // The counted rows, then what the shading and the rings are: both are on the map before anything explains them.
-function legendRows(labels, colours, unit, only108, rings) {
+function legendRows(labels, colours, unit, only108, rings, shaded) {
   const counts = [0, 0, 0, 0];
   colours.forEach((c) => { counts[c] += 1; });
   const rows = [0, 1, 2, 3].filter((c) => counts[c]).map((c) => {
@@ -1242,7 +1262,12 @@ function legendRows(labels, colours, unit, only108, rings) {
   });
   const key = (cls, text) => { const row = el("div"); row.append(el("span", null, "dot " + cls), document.createTextNode(text)); return row; };
   $("legend").replaceChildren(...rows);
-  $("legend-key").replaceChildren(key("area", "Shaded: within " + num(DATA.rules.radius) + " km by road of a base"),
+  // The shading takes the colour of the bases, so its swatch is made of the colours that are on this map.
+  const tones = [0, 1, 2, 3].filter((c) => shaded.some((site) => site[COLOUR] === c)), area = key("area",
+    "Shaded: within " + num(DATA.rules.radius) + " km by road of a base, in the colour of that base");
+  area.firstChild.style.background = "linear-gradient(90deg, " + tones.map((c, i) =>
+    PAINT[c] + " " + 100 * i / tones.length + "% " + 100 * (i + 1) / tones.length + "%").join(", ") + ")";
+  $("legend-key").replaceChildren(area,
     ...(rings ? [key("ring", "Ring: " + num(DATA.rules.radius) + " km around a base " + TROUBLE)] : []));
 }
 function drawMap(refit) {
@@ -1258,16 +1283,17 @@ function drawMap(refit) {
     $("map-more").textContent = "Each circle is a district. The shaded area is everywhere within " + km + " km by road of one of the " +
       num(DATA.sites.length) + " bases." + (rings ? " A ring is that " + km + " km area for a base " + TROUBLE + " (" + num(flagged) + " bases)." : "");
     legendRows(DATA.districtLegend, DATA.districts.map((d) => d.c), ["district", "districts"],
-      DATA.districts.every((d) => d.c !== 3 || !d.n[0]), rings);
+      DATA.districts.every((d) => d.c !== 3 || !d.n[0]), rings, DATA.sites);
   } else if (level === "district") {
-    const flagged = DATA.sites.filter((s) => DATA.talukas[s[TALUKA]].d === district && troubled(s)).length;
-    $("map-note").textContent = "Select a circle to open its taluka. The number is " + inside + ".";
+    const mine = DATA.sites.filter((s) => DATA.talukas[s[TALUKA]].d === district), flagged = mine.filter(troubled).length;
+    $("map-note").textContent = "Select a circle to open its taluka. " + (no102()
+      ? "This district has 108 ambulances only, and the 108 lists carry no road status." : "The number is " + inside + ".");
     const rings = flagged > 0 && flagged <= MOST_OUTLINES.district;
     $("map-more").textContent = "Each circle is a taluka. The shaded area is everywhere within " + km + " km by road of one of this district's bases. " +
       (!flagged ? "No base here is one " + TROUBLE + "." : "A dot is a base " + TROUBLE + " (" + num(flagged) + " here)" +
-        (rings ? ", with a ring for its " + km + " km area." : "."));
+        (rings ? ", with a ring for its " + km + " km area." : ". Point at the map near one, or tap there, to see its " + km + " km area."));
     legendRows(DATA.talukaLegend, talukasHere().map((t) => t.c), ["taluka", "talukas"],
-      talukasHere().every((t) => t.c !== 3 || !t.n[0]), rings);
+      talukasHere().every((t) => t.c !== 3 || !t.n[0]), rings, mine);
   } else {
     const row = DATA.talukas[taluka], bases = sitesIn(taluka);
     $("map-note").textContent = num(total(row)) + (total(row) === 1 ? " ambulance at " : " ambulances at ") + num(bases.length) +
@@ -1275,7 +1301,7 @@ function drawMap(refit) {
     $("map-more").textContent = "Each dot is a base of this taluka; bases at the same spot are set side by side. The shaded area is within " +
       km + " km by road of a base. A ring is that area for a base " + TROUBLE + ".";
     legendRows(DATA.legend, bases.map((s) => s[COLOUR]), ["base", "bases"],
-      bases.every((s) => s[COLOUR] !== 3 || s[SERVICE] !== "102"), bases.some(troubled));
+      bases.every((s) => s[COLOUR] !== 3 || s[SERVICE] !== "102"), bases.some(troubled), bases);
   }
   if (!map) return;
   map.closePopup();
@@ -1332,12 +1358,21 @@ function drawMap(refit) {
   let pointer = null, frame = 0;
   const onMark = (event) => { const target = event.originalEvent && event.originalEvent.target;
     return !!(target && target.closest && target.closest(".leaflet-marker-icon, .leaflet-control, .leaflet-popup")); };
+  let moved = 0, fade = 0;
   map.on("mousemove", (event) => {
+    moved = Date.now();
     if (onMark(event)) { pointer = null; forgetFence(); return; }
     pointer = event.latlng;
     if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pointer) nameFence(pointer); });
   });
-  map.on("click", (event) => { if (!onMark(event)) nameFence(event.latlng); });  // a tap, where there is no pointer to hover
+  // A tap, where there is no pointer to hover. With no pointer to move away, the box would stay over the dots
+  // it names, so it goes after a few seconds unless a pointer has moved since.
+  map.on("click", (event) => {
+    if (onMark(event)) return;
+    nameFence(event.latlng);
+    clearTimeout(fade);
+    fade = setTimeout(() => { if (Date.now() - moved > 5000) { pointer = null; forgetFence(); } }, 5500);
+  });
   map.on("mouseout zoomstart", () => { pointer = null; forgetFence(); });
 })();
 

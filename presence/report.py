@@ -81,6 +81,23 @@ def facility_kind(base_name: str) -> str:
     return FACILITY_KINDS.get(institute, "")
 
 
+def shown_taluka(name: str) -> str:
+    """A taluka name as the page shows it: one space before a bracket ("Nagpur(Urban)" and "Nagpur (Rural)"
+    sat side by side)."""
+    return re.sub(r"\s*\(\s*", " (", name).strip()
+
+
+def shown_base(name: str) -> str:
+    """A base name as the page shows it. A village typed in capitals ("PHC, AMDAPUR") is put in ordinary
+    case; the short form before the comma is kept, and so is any name without one, where the capitals may
+    be a short form themselves."""
+    head, comma, village = name.partition(",")
+    letters = [c for c in village if c.isalpha()]
+    if not comma or len(letters) < 4 or any(c.islower() for c in letters):
+        return name
+    return head + comma + village.title()
+
+
 # A registration number: state, office, series letters, then the serial of three or four digits. Only the
 # serial reaches the page, and only when at least this many characters before it stay hidden.
 REGISTRATION = re.compile(r"([A-Z]{2}\d{1,2}[A-Z]{0,3})(\d{3,4})")
@@ -279,7 +296,7 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
     floor_108 = rules.floor_for("108")
     talukas = []
     for key in taluka_keys:
-        row = {"d": district_index[key[0]], "t": key[1], **by_taluka[key].as_dict()}
+        row = {"d": district_index[key[0]], "t": shown_taluka(key[1]), **by_taluka[key].as_dict()}
         if live:
             hour, score = hours[key], scores[key]
             s108 = score.services.get("108")
@@ -320,7 +337,7 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
         # state, colour, off-road reasons, and what is known of the facility: its kind, vehicle types, GPS
         # fitted (yes, no, not stated), area, ambulances that used the fuel card, and for each ambulance the
         # end of its number with its state. The full number never goes into the page.
-        "sites": [[place[2], place[3], taluka_index[place[0]], place[1], site["level"], place[4], site["k"],
+        "sites": [[place[2], place[3], taluka_index[place[0]], shown_base(place[1]), site["level"], place[4], site["k"],
                    _colour(site["k"], live), _ranked(site["why"]),
                    [facility_kind(place[1]), _ranked(site["types"]),
                     [site["gps"]["YES"], site["gps"]["NO"], site["gps"]["UNKNOWN"]], site["area"], site["fuelled"],

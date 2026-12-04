@@ -99,6 +99,15 @@ class FleetOnlyTest(unittest.TestCase):
         self.assertEqual(report.facility_kind("Civil Hospital, Thane"), "")  # already in words
         self.assertEqual(report.facility_kind("XYZ, Somewhere"), "")  # an unknown short form is not guessed
 
+    def test_names_are_tidied_for_the_page_only_where_the_meaning_is_certain(self):
+        self.assertEqual(report.shown_taluka("Exampur(Urban)"), "Exampur (Urban)")
+        self.assertEqual(report.shown_taluka("Exampur (Rural)"), "Exampur (Rural)")
+        self.assertEqual(report.shown_base("PHC, ALPHA NAGAR"), "PHC, Alpha Nagar")
+        self.assertEqual(report.shown_base("PHC, Alpha"), "PHC, Alpha")
+        # Without a comma the capitals may be a short form, and three letters may be one too.
+        self.assertEqual(report.shown_base("ALPHA PHC"), "ALPHA PHC")
+        self.assertEqual(report.shown_base("RH, ABC"), "RH, ABC")
+
     def test_the_page_has_the_header_with_its_logo_and_a_footer(self):
         page = (self.output / "index.html").read_text(encoding="utf-8")
         self.assertIn('alt="National Health Mission"', page)
