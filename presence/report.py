@@ -6,12 +6,16 @@ Two modes, decided by what is supplied:
   with readings  hourly position and status. Status = what each ambulance was doing at the latest
                hourly check, and whether each taluka met the rule at that check.
 
-Registration numbers stay in the CSV files. The page carries counts and base names only.
+Full registration numbers stay in the CSV files. The page carries counts, base names and, for each
+ambulance, only the last four characters of its number (the owner's decision, 4 Dec 2026: "mask the
+vehicle number").
 """
 from __future__ import annotations
 
+import base64
 import csv
 import json
+import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,6 +26,12 @@ from .engine import (AWAY_BUSY, AWAY_FREE, BUSY_NEAR, NO_READING, OFF_ROAD_OUT, 
                      outcomes_at, summarise)
 
 TEMPLATE = Path(__file__).with_name("page_template.html")
+LOGO = Path(__file__).with_name("assets") / "nhm.png"  # the National Health Mission logo, shown in the header
+
+
+def _logo() -> str:
+    """The logo as a data address, so the page stays one file that opens anywhere."""
+    return "data:image/png;base64," + base64.b64encode(LOGO.read_bytes()).decode("ascii")
 
 # What an ambulance counts as on the page. One list per mode; a site's counts follow this order.
 FLEET_STATES = ["On road", "Off road", "Status not reported"]
@@ -53,6 +63,40 @@ def _district_colour(row: dict, talukas: list[dict], live: bool) -> int:
         return _colour(row["k"], False)
     colours = {t["c"] for t in talukas}
     return colours.pop() if len(colours) == 1 else 1
+
+# What the short forms in the inventory's Institute column stand for. Only the ones that are certain; any
+# other institute is shown as the inventory names it.
+FACILITY_KINDS = {
+    "PHC": "Primary Health Centre", "RH": "Rural Hospital", "SDH": "Sub District Hospital",
+    "DH": "District Hospital", "WH": "Women's Hospital", "DWH": "District Women's Hospital",
+    "GH": "General Hospital", "DGH": "District General Hospital", "PHU": "Primary Health Unit",
+    "MMU": "Mobile Medical Unit", "GMC": "Government Medical College", "DHO": "District Health Office",
+    "TCU": "Trauma Care Unit",
+}
+
+
+def facility_kind(base_name: str) -> str:
+    """The kind of facility a base is, when its name starts with a known short form ("PHC, Aina")."""
+    institute = base_name.split(",")[0].strip().upper() if "," in base_name else ""
+    return FACILITY_KINDS.get(institute, "")
+
+
+# A registration number: state, office, series letters, then the serial of three or four digits. Only the
+# serial reaches the page, and only when at least this many characters before it stay hidden.
+REGISTRATION = re.compile(r"([A-Z]{2}\d{1,2}[A-Z]{0,3})(\d{3,4})")
+HIDDEN_OF_NUMBER = 4
+
+
+def number_ending(vehicle_no: str) -> str:
+    """The serial at the end of a registration number, which is all of it that reaches the page.
+
+    "" when there is nothing safe to show: a number made up by the prepare step for a row without one
+    ("108-0007"), a cell that is not a registration, or a number too short to hide most of. Text typed
+    after the number in the same cell is ignored.
+    """
+    found = REGISTRATION.match(re.sub(r"[^A-Z0-9]", "", vehicle_no.upper()))
+    return found.group(2) if found and len(found.group(1)) >= HIDDEN_OF_NUMBER else ""
+
 
 MIN_FOR_MEDIAN = 5  # a median distance from fewer ambulances than this says little
 
@@ -218,10 +262,19 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
         place = (key, ambulance.base_name, round(ambulance.base_lat, 4), round(ambulance.base_lon, 4),
                  ambulance.service)
         site = sites.setdefault(place, {"k": [0] * len(states), "level": extra.get("position_level") or "given",
-                                        "why": Counter()})
+                                        "why": Counter(), "types": Counter(), "gps": Counter(), "area": "",
+                                        "fuelled": 0, "numbers": []})
         site["k"][state] += 1
         if reason:
             site["why"][reason] += 1
+        if extra.get("vehicle_type"):
+            site["types"][extra["vehicle_type"]] += 1
+        if extra.get("gps_fitted"):
+            site["gps"][extra["gps_fitted"]] += 1
+        site["area"] = site["area"] or extra.get("area") or ""
+        site["fuelled"] += ambulance.vehicle_no in fuel
+        if number_ending(ambulance.vehicle_no):
+            site["numbers"].append([number_ending(ambulance.vehicle_no), state])
 
     floor_108 = rules.floor_for("108")
     talukas = []
@@ -264,9 +317,14 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
         "districtLegend": CHECK_DISTRICT_LEGEND if live else FLEET_LEGEND,
         "state": state, "districts": districts, "talukas": talukas,
         # One per base and service: lat, lon, taluka, base name, how it was placed, service, ambulances by
-        # state, colour, off-road reasons.
+        # state, colour, off-road reasons, and what is known of the facility: its kind, vehicle types, GPS
+        # fitted (yes, no, not stated), area, ambulances that used the fuel card, and for each ambulance the
+        # end of its number with its state. The full number never goes into the page.
         "sites": [[place[2], place[3], taluka_index[place[0]], place[1], site["level"], place[4], site["k"],
-                   _colour(site["k"], live), _ranked(site["why"])]
+                   _colour(site["k"], live), _ranked(site["why"]),
+                   [facility_kind(place[1]), _ranked(site["types"]),
+                    [site["gps"]["YES"], site["gps"]["NO"], site["gps"]["UNKNOWN"]], site["area"], site["fuelled"],
+                    sorted(site["numbers"])]]
                   for place, site in sorted(sites.items(), key=lambda item: item[0][:2])],
         "placed": dict(Counter(site["level"] for site in sites.values())),
         "badRows": len(fleet_errors) + len(reading_errors),
@@ -293,7 +351,7 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
                      [[e.file, e.row, e.reason] for e in fleet_errors + reading_errors])
 
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    html = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload)
+    html = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload).replace("/*LOGO*/", _logo())
     (output / "index.html").write_text(html, encoding="utf-8")
 
     n = state["n"]

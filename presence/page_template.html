@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ambulance presence pilot</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
 <style>
   :root {
     color-scheme: light;
@@ -14,6 +17,9 @@
     /* Geofence colours. They sit on light map tiles in both themes, so they do not change in dark mode. */
     --c0: #12924a; --c1: #df8600; --c2: #d03b3b; --c3: #77756e; --map-edge: #ffffff; --map-ink: #3d3c38;
     --case: #2a78d6;  /* an ambulance working on a case: neither good nor bad */
+    /* The band of the header and footer. It is dark in both themes, so its inks do not change. */
+    --band: #10343a; --band-ink: #f4f1e8; --band-ink-2: #b9c9c6; --band-line: #2c5158; --accent: #e0a526;
+    --display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   }
   @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
@@ -21,6 +27,7 @@
       --page: #111110; --surface: #1a1a19; --line: #383835; --grid: #2a2a28;
       --text: #f0efec; --text-2: #c3c2b7; --text-3: #94938a;
       --warning-wash: #3a2f10; --info-wash: #14263d; --focus: #3987e5; --case: #3987e5;
+      --band: #0b2429; --band-line: #21434a;
     }
   }
   :root[data-theme="dark"] {
@@ -28,18 +35,96 @@
     --page: #111110; --surface: #1a1a19; --line: #383835; --grid: #2a2a28;
     --text: #f0efec; --text-2: #c3c2b7; --text-3: #94938a;
     --warning-wash: #3a2f10; --info-wash: #14263d; --focus: #3987e5; --case: #3987e5;
+    --band: #0b2429; --band-line: #21434a;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--page); color: var(--text);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
-  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; }
-  h2 { font-size: 17px; margin: 0 0 4px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 32px; }
+  h1 { font: 600 27px/1.18 var(--display); letter-spacing: -0.01em; margin: 0 0 10px; text-wrap: balance; }
+  h2 { font: 600 19px/1.3 var(--display); margin: 0 0 4px; }
+
+  /* Header and footer: one dark band each, the same on every page of the pilot. */
+  .band { background: var(--band); color: var(--band-ink); }
+  .band-in { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  .masthead { border-bottom: 3px solid var(--accent); }
+  .masthead .band-in { display: flex; align-items: center; gap: 12px; padding-top: 10px; padding-bottom: 10px; }
+  .crest { flex: none; background: #fff; border-radius: 8px; padding: 4px 6px; line-height: 0; }
+  .crest img { height: 40px; width: auto; display: block; }
+  .who { min-width: 0; flex: 1; }
+  .who .org { font-size: 12.5px; line-height: 1.3; color: var(--band-ink-2); }
+  .who .org .wide { display: none; }
+  .who .name { font: 600 19px/1.2 var(--display); margin: 1px 0 0; }
+  .stage { flex: none; font-size: 12.5px; font-weight: 600; line-height: 1; padding: 6px 9px; border-radius: 999px;
+           border: 1px solid var(--band-line); color: var(--band-ink); white-space: nowrap; }
+  .stage.simulated { border-color: var(--warning); color: var(--warning); }
+  .stage:not(.simulated) { display: none; }  /* on a phone the room goes to the name; a demonstration is still marked */
+
+  /* The top of the page: what this is, in one sentence, and the whole fleet in one bar. */
+  .lead { position: relative; overflow: hidden; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .lead::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .75;
+                  /* rings every 40 units: the geofence, as a quiet pattern */
+                  background: repeating-radial-gradient(circle at 96% -30px, transparent 0 39px, var(--grid) 39px 40.5px);
+                  -webkit-mask-image: linear-gradient(to left, #000, transparent 72%);
+                  mask-image: linear-gradient(to left, #000, transparent 72%); }
+  .lead .band-in { position: relative; padding-top: 22px; padding-bottom: 20px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0 0 8px; }
+  .lead .say { font-size: 15.5px; color: var(--text-2); max-width: 62ch; margin: 0 0 16px; }
+  .strip-title { font-size: 13.5px; color: var(--text-2); margin: 0 0 6px; }
+  .strip { display: flex; gap: 2px; height: 12px; max-width: 760px; }
+  .strip i { display: block; min-width: 5px; border-radius: 4px; transform-origin: left center; }
+  .strip-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; padding: 0; list-style: none;
+               font-size: 13.5px; color: var(--text-2); }
+  .strip-key b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .strip-key .dot { margin-right: 6px; }
+  .lead .sub { font-size: 13px; color: var(--text-3); margin: 14px 0 0; }
+  /* What the page covers, as four plain counts. */
+  .facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px 12px;
+           margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
+  .facts div { min-width: 0; display: flex; flex-direction: column-reverse; }  /* the count reads first */
+  .facts dd { margin: 0; font: 600 22px/1.15 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+  .facts dt { font-size: 12.5px; color: var(--text-2); }
+  @media (prefers-reduced-motion: no-preference) {
+    .lead-main > *, .facts, .lead .sub { animation: rise .5s both cubic-bezier(.2, .7, .2, 1); }
+    .lead-main > :nth-child(2) { animation-delay: .06s; }
+    .lead-main > :nth-child(3) { animation-delay: .12s; }
+    .lead-main > :nth-child(4), .facts, .lead .sub { animation-delay: .18s; }
+    .strip i { animation: grow .7s .25s both cubic-bezier(.2, .7, .2, 1); }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes grow { from { transform: scaleX(0); } }
+  }
+
+  .colophon { margin-top: 8px; border-top: 3px solid var(--accent); font-size: 13.5px; line-height: 1.55; }
+  .colophon .band-in { padding-top: 22px; padding-bottom: 26px; }
+  .colophon .cols { display: grid; gap: 20px; }
+  .colophon h3 { font: 600 16px/1.3 var(--display); margin: 0 0 6px; color: var(--band-ink); }
+  .colophon p, .colophon li { color: var(--band-ink-2); margin: 0 0 6px; }
+  .colophon ul { margin: 0; padding: 0; list-style: none; }
+  .colophon a { color: var(--band-ink); font-weight: 600; text-underline-offset: 3px; display: inline-block; padding: 12px 0; margin: -6px 0; }
+  .colophon .fine { border-top: 1px solid var(--band-line); margin-top: 18px; padding-top: 14px; display: flex;
+                    flex-wrap: wrap; gap: 4px 18px; justify-content: space-between; font-size: 12.5px; }
+  .colophon .fine span { color: var(--band-ink-2); }
+  @media (min-width: 600px) {
+    h1 { font-size: 36px; }
+    .crest img { height: 48px; }
+    .who .org .wide { display: inline; }
+    .who .org .narrow { display: none; }
+    .stage:not(.simulated) { display: inline-block; }
+    .who .name { font-size: 22px; }
+    .lead .band-in { padding-top: 34px; padding-bottom: 28px; }
+    .colophon .cols { grid-template-columns: 1.15fr 1.15fr .9fr; gap: 28px; }
+    .facts dd { font-size: 28px; }
+  }
+  @media (min-width: 900px) {
+    .lead .band-in { display: grid; grid-template-columns: minmax(0, 1fr) 250px; column-gap: 48px; align-items: end; }
+    .facts { grid-template-columns: 1fr 1fr; gap: 18px 20px; margin: 0; padding: 0 0 4px 28px; border-top: 0;
+             border-left: 1px solid var(--line); }
+    .facts dd { font-size: 34px; }
+    .lead .sub { grid-column: 1 / -1; }
+  }
   p { margin: 0 0 10px; }
   .sub { color: var(--text-2); margin-bottom: 14px; }
-  .sub a { color: var(--focus); font-weight: 600; text-underline-offset: 3px; display: inline-block; padding: 10px 0; margin: -10px 0; }
-  #sub:has(+ #other-view:not([hidden])) { margin-bottom: 2px; }
   .note { color: var(--text-2); font-size: 13.5px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px;
           margin-bottom: 16px; }
@@ -174,6 +259,13 @@
   .leaflet-container { font: inherit; }
   .leaflet-popup-content { font-size: 13px; line-height: 1.45; color: #0b0b0b; margin: 12px 14px; }
   .leaflet-popup-content b { display: block; font-size: 14px; }
+  /* The name of the geofence under the pointer. */
+  .fence-tip { font: inherit; font-size: 12.5px; line-height: 1.4; color: #0b0b0b; padding: 6px 9px; width: max-content;
+               max-width: 270px; white-space: normal; pointer-events: none; }
+  .fence-tip::before { display: none; }  /* no pointer: the box slides sideways near the map's edge */
+  .fence-tip b { display: block; font-size: 13.5px; }
+  .fence-tip span { display: block; }
+  .fence-tip .more { color: #52514e; }
   .leaflet-popup-content button { margin-top: 8px; min-height: 36px; padding: 4px 10px; color: #0b0b0b;
                                   background: #fff; border-color: #bbb; }
   @media (max-width: 560px) {
@@ -185,10 +277,33 @@
 </style>
 </head>
 <body>
+<header class="band masthead">
+  <div class="band-in">
+    <span class="crest"><img src="/*LOGO*/" width="56" height="40" alt="National Health Mission"></span>
+    <div class="who">
+      <div class="org"><span class="wide" lang="mr">राष्ट्रीय आरोग्य अभियान · </span>National Health Mission<span class="wide">, Government of Maharashtra</span><span class="narrow">, Maharashtra</span></div>
+      <p class="name">Ambulance presence pilot</p>
+    </div>
+    <span class="stage" id="stage">Actual data</span>
+  </div>
+</header>
+<section class="lead" aria-labelledby="headline">
+  <div class="band-in">
+    <div class="lead-main">
+      <p class="eyebrow" id="eyebrow"></p>
+      <h1 id="headline"></h1>
+      <p class="say" id="say"></p>
+      <div>
+        <p class="strip-title" id="strip-title"></p>
+        <div class="strip" id="strip" role="img"></div>
+        <ul class="strip-key" id="strip-key"></ul>
+      </div>
+    </div>
+    <dl class="facts" id="facts"></dl>
+    <p class="sub" id="sub"></p>
+  </div>
+</section>
 <main>
-  <h1>Ambulance presence pilot</h1>
-  <p class="sub" id="sub"></p>
-  <p class="sub" id="other-view" hidden></p>
   <div class="banner" id="banner" role="note" hidden></div>
 
   <section class="card" aria-labelledby="h-map">
@@ -234,11 +349,33 @@
     </details>
   </section>
 </main>
+<footer class="band colophon">
+  <div class="band-in">
+    <div class="cols">
+      <div>
+        <h3>The rule being piloted</h3>
+        <p id="foot-rule"></p>
+      </div>
+      <div>
+        <h3>Where the figures come from</h3>
+        <ul id="foot-sources"></ul>
+      </div>
+      <div>
+        <h3>More</h3>
+        <ul id="foot-more"></ul>
+      </div>
+    </div>
+    <div class="fine">
+      <span><span lang="mr">राष्ट्रीय आरोग्य अभियान, महाराष्ट्र शासन</span> · National Health Mission, Government of Maharashtra</span>
+      <span id="foot-built"></span>
+    </div>
+  </div>
+</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const DATA = /*DATA*/null;
 const SERVICES = ["102", "108", "104"];
-const [LAT, LON, TALUKA, NAME, LEVEL, SERVICE, COUNTS, COLOUR, WHY] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const [LAT, LON, TALUKA, NAME, LEVEL, SERVICE, COUNTS, COLOUR, WHY, INFO] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 const num = (x) => x.toLocaleString("en-IN");
@@ -268,19 +405,14 @@ $("sub").textContent = (DATA.live
   ? "Status at " + DATA.check + " · " + num(DATA.checks) + " hourly checks read"
   : "Fleet and road status from the department's own lists" + (DATA.fuelPeriod ? " · fuel card " + DATA.fuelPeriod : ""))
   + " · prepared " + DATA.generated;
-if (DATA.otherView) {  // the page on real lists and the simulated demonstration point at each other
-  const link = el("a", DATA.simulated ? "Open the page built from the department's own lists"
-    : "See the hourly 30% check working, on simulated movement");
-  link.href = DATA.otherView;
-  $("other-view").hidden = false;
-  $("other-view").append(link);
-}
 // The only banner left is the warning on a demonstration built from invented readings.
 if (DATA.live && DATA.simulated) {
   $("banner").hidden = false;
   $("banner").append(el("strong", "⚠ Simulated movement. Not real performance."),
     el("span", "Where each ambulance was each hour, and whether it was free, is invented to show how the check works. No colour or figure here describes a real place."));
   document.title = "Ambulance presence pilot (simulated)";
+  $("stage").textContent = "Simulated";
+  $("stage").classList.add("simulated");
 }
 /* ---------- type-ahead pickers ---------- */
 // A text box that filters its list as you type. Arrow keys move, Enter picks, Escape puts the text back.
@@ -375,7 +507,8 @@ const syncTaluka = combo("pick-taluka", "Taluka", {
   placeholder: () => district < 0 ? "Select a district first" : "All talukas. Type to search",
   pick: (value) => chooseTaluka(value, true),
 });
-$("ring-note").textContent = "The tint takes the colour of the best base in reach; bare map is outside every geofence shown. " +
+$("ring-note").textContent = "Point at the map, or tap it, for the facility whose geofence is there. " +
+  "The tint takes the colour of the best base in reach; bare map is outside every geofence shown. " +
   "A geofence is the area within " + DATA.rules.radius + " km by road of a base, drawn as " +
   DATA.rules.ringKm + " km in a straight line (road distance is taken as straight-line distance × " + DATA.rules.factor + ").";
 
@@ -628,6 +761,77 @@ function renderAttention() {
 // next: what is every ambulance here doing, and for those not available, why. One bar for the whole
 // selection, then one lane per cause holding the places it applies to. The list is kept under it.
 const STATE_PAINT = DATA.live ? [PAINT[0], cssVar("--case"), PAINT[1], PAINT[2], PAINT[3]] : [PAINT[0], PAINT[2], PAINT[3]];
+
+/* ---------- the top of the page and the footer ---------- */
+(function frame() {
+  const all = DATA.state, total = all.n[0] + all.n[1] + all.n[2], bases = DATA.sites.length;
+  const fleets = SERVICES.filter((s, i) => all.n[i]).join(" and ");
+  $("eyebrow").textContent = "Maharashtra · " + fleets + " ambulance fleets" + (DATA.statusAsOf ? " · lists of " + DATA.statusAsOf : "");
+  if (DATA.live) {
+    const finding = num(all.met) + " of " + num(all.talukas) + " talukas had " + share(DATA.rules.pooled) +
+      " or more of their ambulances inside " + DATA.rules.radius + " km and free";
+    const counts = "An ambulance counts when it is within " + DATA.rules.radius + " km by road of its own base and free to take a call.";
+    // A demonstration must not open with a figure that reads as a real result.
+    $("headline").textContent = DATA.simulated ? "How the hourly check reads, shown on invented movement." : finding + ".";
+    $("say").textContent = DATA.simulated
+      ? "In this invented run, " + finding + " at the check of " + DATA.check + ". " + counts + " No figure here describes a real place."
+      : "At the hourly check of " + DATA.check + ". " + counts;
+    $("strip-title").textContent = "All " + num(total) + " ambulances at that check";
+  } else {
+    $("headline").textContent = num(total) + " ambulances at " + num(bases) + " bases, each with a " + DATA.rules.radius + " km geofence.";
+    $("say").textContent = "The fleet and its road status, district by district and taluka by taluka, from the department's own lists. " +
+      "The share of ambulances inside the geofence and free each hour is not shown yet: it needs hourly positions, which are awaited.";
+    $("strip-title").textContent = "Road status of all " + num(total) + " ambulances";
+  }
+  const facts = [[DATA.districts.length, "districts"], [all.talukas, "talukas"]]
+    .concat(SERVICES.map((s, i) => [all.n[i], "on " + s]).filter(([count]) => count));
+  $("facts").replaceChildren(...facts.map(([count, label]) => {
+    const item = el("div");
+    item.append(el("dt", label), el("dd", num(count)));
+    return item;
+  }));
+  // One bar for the whole fleet. Each state has its label and count beside it, so colour is never the only cue.
+  const parts = DATA.states.map((label, i) => ({ label, count: all.k[i], paint: STATE_PAINT[i] })).filter((part) => part.count);
+  $("strip").setAttribute("aria-label", parts.map((part) => part.label + ": " + num(part.count)).join(", "));
+  $("strip").replaceChildren(...parts.map((part) => {
+    const bar = el("i");
+    bar.style.flex = part.count + " 0 0";
+    bar.style.background = part.paint;
+    bar.title = part.label + ": " + num(part.count);
+    return bar;
+  }));
+  $("strip-key").replaceChildren(...parts.map((part) => {
+    const row = el("li"), mark = el("span", null, "dot");
+    mark.style.background = part.paint;
+    row.append(mark, document.createTextNode(part.label + " "), el("b", num(part.count)),
+      document.createTextNode(" · " + pct(part.count, total)));
+    return row;
+  }));
+
+  $("foot-rule").textContent = "An ambulance is present when it is within " + DATA.rules.radius + " km by road of its own base and free to take a call. " +
+    "It is checked every hour, taluka by taluka, against all ambulances assigned there. Floor: " + share(DATA.rules.pooled) +
+    " for 102, 108 and 104 together; " + share(DATA.rules.floor108) + " for 108 alone (assumed until the department sets it).";
+  const sources = [];
+  if (all.n[0]) sources.push("102 fleet and road status: ambulance inventory" + (DATA.statusAsOf ? " of " + DATA.statusAsOf : "") + ".");
+  if (all.n[1]) sources.push("108 fleet: vehicle and base-location lists. They carry no road status.");
+  if (DATA.fuelPeriod) sources.push("Fuel card: fills of " + DATA.fuelPeriod + ".");
+  if (DATA.live) sources.push(DATA.simulated ? "Hourly positions: invented, to show how the check works." : "Hourly positions and free or busy status: " + num(DATA.checks) + " hourly checks.");
+  if (DATA.placed.taluka || DATA.placed.district) sources.push("Bases are placed by village name; " + num((DATA.placed.taluka || 0) + (DATA.placed.district || 0)) + " of " + num(bases) + " are shown at a headquarters town instead.");
+  sources.push("Vehicle numbers are masked to their last digits. No staff details are held on this page.");
+  $("foot-sources").replaceChildren(...sources.map((line) => el("li", line)));
+  const more = [];
+  if (DATA.otherView) {  // the page on real lists and the simulated demonstration point at each other
+    const link = el("a", DATA.simulated ? "Back to the page built from the department's own lists"
+      : "See the hourly " + share(DATA.rules.pooled) + " check working, on simulated movement");
+    link.href = DATA.otherView;
+    const row = el("li");
+    row.append(link);
+    more.push(row);
+  }
+  more.push(el("li", "A pilot build for demonstration. It is not an official publication."));
+  $("foot-more").replaceChildren(...more);
+  $("foot-built").textContent = "Prepared " + DATA.generated;
+})();
 const unknownState = DATA.states.length - 1;  // "No reading" or "Status not reported": drawn hollow in legends
 // With readings, a cause is a state other than "inside and free", the ones to look at first. Without, a cause
 // is a reason the inventory gives for an ambulance being off road.
@@ -738,8 +942,55 @@ const MOST_OUTLINES = { state: 100, district: 12, taluka: 1000 };
 function fences(sites, level) {
   [3, 2, 1, 0].forEach((colour) => sites.forEach((site) => { if (site[COLOUR] === colour) tint(site); }));
   const flagged = [1, 2].flatMap((colour) => sites.filter((site) => site[COLOUR] === colour));
-  if (flagged.length <= MOST_OUTLINES[level]) flagged.forEach((site) => ring(site, false, true, level === "state" ? 1.5 : 2).addTo(layer));
+  const outline = flagged.length <= MOST_OUTLINES[level];
+  if (outline) flagged.forEach((site) => ring(site, false, true, level === "state" ? 1.5 : 2).addTo(layer));
+  fenced = sites; outlined = new Set(outline ? flagged : []);
   return flagged;
+}
+/* Naming a geofence. Geofences overlap heavily, so a point is usually inside many. Pointing at the map, or
+   tapping it, names one: the outlined geofence whose edge is under the pointer, else the geofence of the
+   nearest base. That geofence is drawn while it is named, and the note says how many others cover the point. */
+let fenced = [], outlined = new Set(), named = null, namedRing = null, namedCount = -1, tip = null, popupOpen = false;
+function kmBetween(lat1, lon1, lat2, lon2) {  // close enough over 40 km, and fast enough to run for every base
+  return Math.hypot((lat2 - lat1) * 110.57, (lon2 - lon1) * 111.32 * Math.cos((lat1 + lat2) * Math.PI / 360));
+}
+function forgetFence() {
+  if (namedRing) namedRing.remove();
+  if (tip) tip.remove();
+  named = namedRing = null; namedCount = -1;
+}
+function nameFence(latlng) {
+  if (!map || popupOpen) return;
+  const reach = DATA.rules.ringKm, kmPerPixel = 40075 * Math.cos(latlng.lat * Math.PI / 180) / (256 * Math.pow(2, map.getZoom()));
+  let inside = 0, nearest = null, nearestKm = Infinity, edge = null, edgeKm = 5 * kmPerPixel;
+  fenced.forEach((site) => {
+    const km = kmBetween(latlng.lat, latlng.lng, site[LAT], site[LON]);
+    if (outlined.has(site) && Math.abs(km - reach) < edgeKm) { edge = site; edgeKm = Math.abs(km - reach); }
+    if (km > reach) return;
+    inside += 1;
+    if (km < nearestKm) { nearest = site; nearestKm = km; }
+  });
+  const site = edge || nearest;
+  if (!site) { forgetFence(); return; }
+  if (!tip) tip = L.tooltip({ direction: "top", offset: [0, -12], className: "fence-tip", opacity: 1 });
+  if (site !== named || inside !== namedCount) {
+    if (site !== named) {
+      if (namedRing) namedRing.remove();
+      namedRing = ring(site, true, true).addTo(map);
+    }
+    named = site; namedCount = inside;
+    const box = el("div");
+    box.append(el("b", site[NAME]), ...facility(site).map((line) => el("span", line)));
+    if (inside > 1) box.append(el("span", "One of " + num(inside) + " geofences covering this point", "more"));
+    tip.setContent(box);
+  }
+  if (!map.hasLayer(tip)) tip.setLatLng(latlng).addTo(map);
+  // Keep the whole name inside the map: slide it sideways near an edge, and put it below near the top.
+  const at = map.latLngToContainerPoint(latlng), frame = map.getSize(), box = tip.getElement();
+  const half = box.offsetWidth / 2, below = at.y < box.offsetHeight + 24;
+  tip.options.direction = below ? "bottom" : "top";
+  tip.options.offset = L.point(Math.min(Math.max(at.x, half + 4), frame.x - half - 4) - at.x, below ? 14 : -12);
+  tip.setLatLng(latlng);
 }
 const sitesIn = (talukaIndex) => DATA.sites.filter((s) => s[TALUKA] === talukaIndex);
 const total = (row) => row.n[0] + row.n[1] + row.n[2];
@@ -832,13 +1083,41 @@ function baseDot(site) {
   return L.circleMarker([site[LAT], site[LON]], { radius: 6, color: cssVar("--map-edge"), weight: 1.5, fillColor: PAINT[site[COLOUR]],
     fillOpacity: 0.95 }).on("click", () => showSite(site)).addTo(layer);
 }
+// What the lists say about a base, one line each. The same lines name a geofence on hover and fill the
+// base's own box, so the two never disagree. No registration number is among them.
+const TYPE_WORDS = { BLS: "basic life support (BLS)", ALS: "advanced life support (ALS)" };
+// A vehicle number is masked: the page is given only its last four characters.
+const MASK = "\u2022\u2022\u2022\u2022 ", MOST_NUMBERS = 8;
+function numbers(vehicles) {
+  const mixed = new Set(vehicles.map(([, state]) => state)).size > 1;
+  // When the list is cut short, the ambulances that are not in the first (good) state stay in view.
+  const shown = [...vehicles].sort((a, b) => b[1] - a[1]).slice(0, MOST_NUMBERS).map(([ending, state]) =>
+    MASK + ending + (mixed ? " (" + DATA.states[state].toLowerCase() + ")" : ""));
+  return (vehicles.length === 1 ? "Vehicle number " : "Vehicle numbers ") + shown.join(", ") +
+    (vehicles.length > MOST_NUMBERS ? " and " + num(vehicles.length - MOST_NUMBERS) + " more" : "");
+}
+function facility(site) {
+  const [kind, types, gps, area, fuelled, vehicles] = site[INFO], row = DATA.talukas[site[TALUKA]];
+  const n = site[COUNTS].reduce((a, b) => a + b, 0), lines = [];
+  lines.push((kind ? kind + " · " : "") + row.t + ", " + DATA.districts[row.d].name);
+  const special = types.filter(([name]) => name.toLowerCase() !== "ambulance");
+  lines.push(site[SERVICE] + " · " + num(n) + (n === 1 ? " ambulance" : " ambulances") +
+    (special.length ? ": " + special.map(([name, count]) => (n === 1 ? "" : num(count) + " ") + (TYPE_WORDS[name] || name)).join(", ") : "") +
+    (area ? " · " + area.toLowerCase() + " area" : ""));
+  const counts = site[COUNTS].map((count, i) => count ? DATA.states[i] + ": " + num(count) : null).filter(Boolean).join(" · ");
+  lines.push(counts + (site[WHY].length ? " (" + reasons(site[WHY]) + ")" : ""));
+  if (vehicles.length) lines.push(numbers(vehicles));
+  if (gps[0] + gps[1] + gps[2]) lines.push(gps[0] === n ? "GPS fitted" : gps[1] === n ? "No GPS fitted" : gps[2] === n ? "GPS not stated"
+    : "GPS fitted on " + num(gps[0]) + " of " + num(n));
+  if (site[SERVICE] === "102" && DATA.fuelPeriod) lines.push((fuelled ? "Fuel card used" : "Fuel card not used") + ", " + DATA.fuelPeriod +
+    (fuelled && n > 1 ? ": " + num(fuelled) + " of " + num(n) : ""));
+  if (site[LEVEL] === "taluka") lines.push("Village not found on the map lists; shown at the taluka headquarters.");
+  if (site[LEVEL] === "district") lines.push("Taluka not found on the map lists; shown at the district headquarters.");
+  return lines;
+}
 function popupFor(site) {
-  const box = el("div"), row = DATA.talukas[site[TALUKA]];
-  box.append(el("b", site[NAME]), el("div", row.t + ", " + DATA.districts[row.d].name + " · " + site[SERVICE]));
-  site[COUNTS].forEach((count, i) => { if (count) box.append(el("div", DATA.states[i] + ": " + num(count))); });
-  if (site[WHY].length) box.append(el("div", "Reason off road: " + reasons(site[WHY])));
-  if (site[LEVEL] === "taluka") box.append(el("div", "Village not found on the map lists; shown at the taluka headquarters."));
-  if (site[LEVEL] === "district") box.append(el("div", "Taluka not found on the map lists; shown at the district headquarters."));
+  const box = el("div");
+  box.append(el("b", site[NAME]), ...facility(site).map((line) => el("div", line)));
   return box;
 }
 function showSite(site) {
@@ -887,6 +1166,7 @@ function drawMap(refit) {
   }
   if (!map) return;
   map.closePopup();
+  forgetFence();
   if (highlight) { highlight.remove(); highlight = null; }
   layer.clearLayers();
   fence.clearLayers();
@@ -931,8 +1211,20 @@ function drawMap(refit) {
   leaders = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
   map.on("moveend resize", spread);  // a zoom ends with a move
-  map.on("popupclose", () => { if (highlight) { highlight.remove(); highlight = null; } });
+  map.on("popupopen", () => { popupOpen = true; forgetFence(); });
+  map.on("popupclose", () => { popupOpen = false; if (highlight) { highlight.remove(); highlight = null; } });
   map.on("click", () => map.scrollWheelZoom.enable());
+  // Name the geofence under the pointer. Over a district or taluka circle its own label speaks instead.
+  let pointer = null, frame = 0;
+  const onMark = (event) => { const target = event.originalEvent && event.originalEvent.target;
+    return !!(target && target.closest && target.closest(".leaflet-marker-icon, .leaflet-control, .leaflet-popup")); };
+  map.on("mousemove", (event) => {
+    if (onMark(event)) { pointer = null; forgetFence(); return; }
+    pointer = event.latlng;
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pointer) nameFence(pointer); });
+  });
+  map.on("click", (event) => { if (!onMark(event)) nameFence(event.latlng); });  // a tap, where there is no pointer to hover
+  map.on("mouseout zoomstart", () => { pointer = null; forgetFence(); });
 })();
 
 function render(refit) {

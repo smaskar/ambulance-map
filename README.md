@@ -34,8 +34,10 @@ beside `run.py` (the four Transport-folder files in `Doc/drive-transport/`). `Do
 | 108 base-location list (937 bases, in `Doc/`) | District, taluka, base | The taluka of each 108 base. |
 | `1-15 Nov 26.xlsx` (fuel card) | Vehicle number, date, litres, odometer | 4,064 fills. 1,594 ambulances on 102 bought fuel; none on 108. |
 
-No staff column is read: not "Vehicle User Name", not driver or contact columns (SC-04). Registration
-numbers are kept in the output CSV files and are not put on the page.
+No staff column is read: not "Vehicle User Name", not driver or contact columns (SC-04). Full
+registration numbers are kept in the output CSV files. The page shows each number masked: only its last
+three or four digits reach the page (the owner's decision, 4 Dec 2026). A cell that is not a registration
+number shows nothing.
 
 ## What the files cannot answer
 
@@ -55,12 +57,22 @@ It shows that an ambulance moved, not how far from its base it went.
 
 Published at <https://smaskar.github.io/ambulance-map/>, from `output/index.html` in this repository
 (built on 4 Dec 2026). It holds the real base names, positions and counts of the department's fleet,
-and no registration numbers or staff details. The project owner made the repository and the site
+and no full registration numbers or staff details. The project owner made the repository and the site
 public on 4 Dec 2026, for demonstration.
 
 The hourly 30% check, on simulated movement, is at <https://smaskar.github.io/ambulance-map/demo/>.
 Every figure about movement there is invented and the page says so; see "Demonstration on invented
-movement" below. The two pages link to each other.
+movement" below. The two pages link to each other from the footer; the default page is always the
+one on the department's own lists.
+
+- **Header and footer**, the same on both pages. The header carries the National Health Mission logo
+  (`presence/assets/nhm.png`, placed inside the page at build time so the page stays one file) and the
+  name as the NHM Maharashtra site gives it. The footer states the rule being piloted, where the
+  figures come from, that vehicle numbers are masked, and that this is a pilot build and not an
+  official publication. Use of the logo on a public site should be confirmed with the department.
+- **Top of the page**: one sentence on what the page covers, one bar for the whole fleet by state
+  (each state with its label, count and share), and four counts: districts, talukas, ambulances on
+  102 and on 108. On the demonstration the headline says the movement is invented before any figure.
 
 - **District and taluka pickers**, above the map. Type a few letters and the list narrows; the taluka
   list follows the district. The map, the status and the lists all follow the selection, which is
@@ -78,6 +90,14 @@ movement" below. The two pages link to each other.
      base that needs a look.
   3. *Taluka:* the geofences of the taluka's bases, and every base as a dot. Select a dot for the
      base and the reason it is off road.
+
+  Point at the map, or tap it, and the geofence there is drawn with the details of its facility:
+  name, kind of facility, taluka and district, service, number and type of ambulances, their state
+  and the reason for any off road, whether GPS is fitted, whether the fuel card was used in the
+  period, the masked number of each ambulance, and how many geofences cover the same point. On the edge of an outlined geofence it is
+  that facility; elsewhere, the nearest one. The box of a base shows the same details. A short form
+  in the inventory ("PHC", "SDH") is spelt out where its meaning is certain (`FACILITY_KINDS` in
+  `report.py`).
 
   Circles that would cover one another, or cover a base that needs a look, are moved apart on screen.
   A thin line ties a moved circle to its true place.
@@ -221,7 +241,7 @@ Matching happens on this machine. No base name, village name or other fleet deta
 | `presence/geocode.py` | Places bases by village name against the public place lists. |
 | `presence/report.py`, `page_template.html` | Figures and the page. |
 | `presence/simulate.py` | Invents a week of readings, for the demonstration only. |
-| `tests/` | 61 tests on synthetic data. |
+| `tests/` | 63 tests on synthetic data. |
 
 ## Open questions
 

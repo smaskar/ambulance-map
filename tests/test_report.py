@@ -88,6 +88,26 @@ class FleetOnlyTest(unittest.TestCase):
         for group in [self.data["state"], *self.data["districts"], *self.data["talukas"]]:
             self.assertEqual(sum(count for _, count in group["why"]), group["k"][1])  # every off-road ambulance has one
 
+    def test_each_base_carries_what_is_known_of_the_facility(self):
+        facility = {site[3]: site[9] for site in self.data["sites"]}
+        # kind, vehicle types, GPS fitted (yes, no, not stated), area, ambulances that used the fuel card,
+        # and the end of each ambulance's number with its state
+        self.assertEqual(facility["PHC Alpha"], ["", [["Ambulance", 2]], [1, 1, 0], "", 1, [["0001", 0], ["0002", 1]]])
+        self.assertEqual(facility["Alpha Rural Hospital"], ["", [["BLS", 1]], [0, 0, 0], "Rural", 0, [["0004", 2]]])
+        self.assertEqual(report.facility_kind("PHC, Aina"), "Primary Health Centre")
+        self.assertEqual(report.facility_kind("sdh, Jawhar"), "Sub District Hospital")
+        self.assertEqual(report.facility_kind("Civil Hospital, Thane"), "")  # already in words
+        self.assertEqual(report.facility_kind("XYZ, Somewhere"), "")  # an unknown short form is not guessed
+
+    def test_the_page_has_the_header_with_its_logo_and_a_footer(self):
+        page = (self.output / "index.html").read_text(encoding="utf-8")
+        self.assertIn('alt="National Health Mission"', page)
+        self.assertIn('src="data:image/png;base64,', page)  # the logo travels inside the page
+        self.assertNotIn("/*LOGO*/", page)
+        self.assertIn("National Health Mission, Government of Maharashtra", page)
+        self.assertIn('<footer class="band colophon">', page)
+        self.assertNotIn('id="other-view"', page)  # the link to the demonstration lives in the footer now
+
     def test_the_status_month_is_shown_only_when_the_prepare_step_recorded_it(self):
         self.assertIsNone(self.data["statusAsOf"])
         (self.output / "sources.json").write_text('{"road_status_as_of": "November 2026"}', encoding="utf-8")
@@ -100,9 +120,19 @@ class FleetOnlyTest(unittest.TestCase):
         self.assertEqual(self.data["fuelPeriod"], "1 to 15 Nov 2026")  # the period of the whole file
         self.assertIsNone(self.data["state"]["kmDay"])  # one distance is too few for a median
 
-    def test_registration_numbers_stay_out_of_the_page(self):
+    def test_a_vehicle_number_reaches_the_page_only_as_its_last_four_characters(self):
         page = (self.output / "index.html").read_text(encoding="utf-8")
         self.assertNotRegex(page, r"MH00[A-Z]{2}\d{4}")
+        for row in FLEET:
+            self.assertNotIn(row[0], page)
+            self.assertNotIn(row[0][:-4], page)  # nor the part that is hidden
+        self.assertEqual(report.number_ending("MH-14 cl 0423"), "0423")
+        self.assertEqual(report.number_ending("108-0007"), "")  # made up by the prepare step, not a registration
+        self.assertEqual(report.number_ending("MH1234"), "")  # too short to hide most of it
+        self.assertEqual(report.number_ending("MH14A423"), "423")  # an older number with three digits
+        self.assertEqual(report.number_ending("MH14CL0423 not in use"), "0423")  # a note typed after the number
+        self.assertEqual(report.number_ending("Not allotted"), "")  # not a registration at all
+        self.assertEqual(report.number_ending(""), "")
 
     def test_the_taluka_file_matches_the_page(self):
         with open(self.output / "taluka_summary.csv", newline="", encoding="utf-8") as handle:
