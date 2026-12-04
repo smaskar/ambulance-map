@@ -68,19 +68,25 @@ movement" below. The two pages link to each other.
 - **Current status** of the state, the district or the taluka: ambulances assigned, 102 on road with
   the reasons for those off road, and the two figures still awaited. The line above the figures names
   the month of the inventory the road status comes from.
-- **Map**, one level at a time, so it never shows more than a few dozen marks:
-  1. *State:* one circle per district. The number is its ambulances off road.
-  2. *District:* one circle per taluka. Each base that needs a look is a dot, and the area inside its
-     geofence is tinted. With eight or fewer such bases the geofences are also outlined.
-  3. *Taluka:* every base as a dot. The area inside the geofences is tinted; a base that needs a look
-     has its geofence outlined. Select a dot for the base and the reason it is off road.
+- **Map**, one level at a time. Every level draws the geofences: the area inside them is tinted, and
+  a place takes the colour of the best base within reach, so bare map is outside every geofence
+  shown. The geofence of a base that needs a look is also outlined, while there are few enough to
+  read (100 for the state, 12 for a district).
+  1. *State:* the geofences of all bases, and one circle per district. The number is its ambulances
+     off road.
+  2. *District:* the geofences of the district's bases, one circle per taluka, and a dot for each
+     base that needs a look.
+  3. *Taluka:* the geofences of the taluka's bases, and every base as a dot. Select a dot for the
+     base and the reason it is off road.
 
   Circles that would cover one another, or cover a base that needs a look, are moved apart on screen.
   A thin line ties a moved circle to its true place.
 - **Colours:** green, every ambulance on road; amber, some off road; red, all off road; grey, road
   status not reported (all of 108 today).
-- **Districts, then talukas, worst first.** The table opens with the most ambulances off road at the
-  top and shows the share beside each count. It can be sorted by share or by name instead.
+- **Districts, then talukas, as ranked bars, worst first.** One bar per district or taluka: the number
+  of 102 ambulances off road, with the share and the reasons beside it. Places with none off road are
+  named under the bars. It can be sorted by share or by name, and shown as a table instead. With
+  hourly readings the bar is the share inside 40 km and free, against a mark at the 30% floor.
 - **Why ambulances are off road** (with hourly readings: **why ambulances are not available**). One
   bar shows what every ambulance of the selection is doing; with readings it carries a mark at the
   30% floor. Under it the ambulances that are not available are grouped by cause, one lane each: the
