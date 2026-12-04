@@ -1,0 +1,4 @@
+vehicle_no,service,district,taluka,base_name,base_lat,base_lon
+MH00XX0001,108,Exampur,North Taluka,Example Rural Hospital,19.10000,75.20000
+MH00XX0002,102,Exampur,North Taluka,Example PHC,19.14000,75.26000
+MH00XX0003,104,Exampur,South Taluka,Example Sub District Hospital,18.90000,75.10000

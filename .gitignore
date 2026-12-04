@@ -1,0 +1,5 @@
+# Source files from the department and everything built from them: never committed.
+Doc/
+output/
+__pycache__/
+.DS_Store
