@@ -118,6 +118,13 @@ def _as_of(fleet_path: Path) -> str | None:
     return json.loads(path.read_text(encoding="utf-8")).get("road_status_as_of") or None
 
 
+def _other_view(output: Path, simulated: bool) -> str | None:
+    """A link between the page on real lists and the demonstration on simulated movement, when both are built."""
+    if simulated:
+        return "../index.html" if (output.parent / "index.html").exists() else None
+    return "demo/index.html" if (output / "demo" / "index.html").exists() else None
+
+
 class _Group:
     """Counts for one taluka, one district or the state."""
 
@@ -249,6 +256,7 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
         "live": live, "simulated": simulated, "generated": datetime.now().strftime("%-d %b %Y"),
         "check": checks[-1].strftime("%a %-d %b %Y, %H:00") if live else None, "checks": len(checks),
         "fuelPeriod": fuel_period, "statusAsOf": None if live else _as_of(fleet_path),
+        "otherView": _other_view(output, simulated),
         "rules": {"radius": rules.radius_km, "factor": rules.road_factor, "pooled": rules.pooled_floor,
                   "floor108": floor_108, "ringKm": round(rules.radius_km / rules.road_factor, 1)},
         "states": states, "legend": CHECK_LEGEND if live else FLEET_LEGEND,

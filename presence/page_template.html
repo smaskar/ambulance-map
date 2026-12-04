@@ -38,6 +38,8 @@
   h2 { font-size: 17px; margin: 0 0 4px; }
   p { margin: 0 0 10px; }
   .sub { color: var(--text-2); margin-bottom: 14px; }
+  .sub a { color: var(--focus); font-weight: 600; text-underline-offset: 3px; display: inline-block; padding: 10px 0; margin: -10px 0; }
+  #sub:has(+ #other-view:not([hidden])) { margin-bottom: 2px; }
   .note { color: var(--text-2); font-size: 13.5px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px;
           margin-bottom: 16px; }
@@ -164,6 +166,7 @@
 <main>
   <h1>Ambulance presence pilot</h1>
   <p class="sub" id="sub"></p>
+  <p class="sub" id="other-view" hidden></p>
   <div class="banner" id="banner" role="note" hidden></div>
 
   <section class="card" aria-labelledby="h-map">
@@ -239,6 +242,13 @@ $("sub").textContent = (DATA.live
   ? "Status at " + DATA.check + " · " + num(DATA.checks) + " hourly checks read"
   : "Fleet and road status from the department's own lists" + (DATA.fuelPeriod ? " · fuel card " + DATA.fuelPeriod : ""))
   + " · prepared " + DATA.generated;
+if (DATA.otherView) {  // the page on real lists and the simulated demonstration point at each other
+  const link = el("a", DATA.simulated ? "Open the page built from the department's own lists"
+    : "See the hourly 30% check working, on simulated movement");
+  link.href = DATA.otherView;
+  $("other-view").hidden = false;
+  $("other-view").append(link);
+}
 // The only banner left is the warning on a demonstration built from invented readings.
 if (DATA.live && DATA.simulated) {
   $("banner").hidden = false;

@@ -1,7 +1,9 @@
-# Source files from the department and everything built from them: never committed,
-# except the built page itself, which carries base names and counts but no registration numbers.
 Doc/
+# Only the two built pages are kept from output/. Every other file there holds registration numbers.
 output/*
 !output/index.html
+!output/demo/
+output/demo/*
+!output/demo/index.html
 __pycache__/
 .DS_Store

@@ -53,10 +53,14 @@ It shows that an ambulance moved, not how far from its base it went.
 
 ## The page
 
-`output/index.html`. The copy in this repository was built on 4 Dec 2026. Download it and open it in
-a browser; it needs an internet connection for the map. It holds the real base names, positions and
-counts of the department's fleet, and no registration numbers or staff details. Keep the repository
-private unless the department agrees to publish it.
+Published at <https://smaskar.github.io/ambulance-map/>, from `output/index.html` in this repository
+(built on 4 Dec 2026). It holds the real base names, positions and counts of the department's fleet,
+and no registration numbers or staff details. The project owner made the repository and the site
+public on 4 Dec 2026, for demonstration.
+
+The hourly 30% check, on simulated movement, is at <https://smaskar.github.io/ambulance-map/demo/>.
+Every figure about movement there is invented and the page says so; see "Demonstration on invented
+movement" below. The two pages link to each other.
 
 - **District and taluka pickers**, above the map. Type a few letters and the list narrows; the taluka
   list follows the district. The map, the status and the lists all follow the selection, which is
@@ -128,8 +132,9 @@ python3 run.py all
 python3 -m unittest discover -s tests -t .
 ```
 
-`run.py all` runs `gazetteer`, `prepare`, `fuel` and `report`, and writes to `output/`. Only the built
-page, `output/index.html`, is committed; every other file there is git-ignored:
+`run.py all` runs `gazetteer`, `prepare`, `fuel` and `report`, and writes to `output/`. Only the two
+built pages, `output/index.html` and `output/demo/index.html`, are committed; every other file there
+holds registration numbers and is git-ignored:
 
 | File | What it is |
 |---|---|
@@ -179,7 +184,16 @@ Not part of `run.py all`. It exists only to show the hourly check working before
 ```bash
 python3 run.py simulate
 python3 run.py report --readings output/demo/simulated_readings.csv
+python3 run.py report
 ```
+
+The last line rebuilds the real page, so that it links to the demonstration.
+
+## Publishing
+
+`.github/workflows/pages.yml` publishes the `output/` folder with GitHub Pages whenever a built page
+changes on `main`. Nothing is built on GitHub: build the pages on a machine that holds the source
+files, check them, and commit them.
 
 ## Geocoding
 
@@ -201,7 +215,7 @@ Matching happens on this machine. No base name, village name or other fleet deta
 | `presence/geocode.py` | Places bases by village name against the public place lists. |
 | `presence/report.py`, `page_template.html` | Figures and the page. |
 | `presence/simulate.py` | Invents a week of readings, for the demonstration only. |
-| `tests/` | 60 tests on synthetic data. |
+| `tests/` | 61 tests on synthetic data. |
 
 ## Open questions
 

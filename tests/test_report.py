@@ -138,6 +138,16 @@ class WithReadingsTest(unittest.TestCase):
         # Reasons come from the inventory; with readings the inventory is not the status source.
         self.assertEqual((data["state"]["why"], data["statusAsOf"]), ([], None))
 
+    def test_the_real_page_and_the_simulated_demonstration_link_to_each_other(self):
+        real = lambda: report.build(TEMPLATES / "fleet_template.csv", None, self.output, Rules())
+        real()
+        self.assertIsNone(embedded(self.output / "index.html")["otherView"])  # no demonstration built yet
+        report.build(TEMPLATES / "fleet_template.csv", TEMPLATES / "readings_template.csv", self.output / "demo",
+                     Rules(), simulated=True)
+        self.assertEqual(embedded(self.output / "demo" / "index.html")["otherView"], "../index.html")
+        real()
+        self.assertEqual(embedded(self.output / "index.html")["otherView"], "demo/index.html")
+
     def test_outcomes_at_gives_each_ambulance_its_state_at_one_check(self):
         fleet = [Ambulance("A", "108", "D", "T", "Base", 19.0, 75.0), Ambulance("B", "102", "D", "T", "Base", 19.0, 75.0)]
         readings = [Reading("A", datetime(2026, 11, 23, 9, 30), 19.0, 75.0, "FREE"),
