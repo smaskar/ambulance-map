@@ -29,7 +29,7 @@ beside `run.py` (the four Transport-folder files in `Doc/drive-transport/`). `Do
 
 | File | What is read | What it gives |
 |---|---|---|
-| `102 Ambulance Inventory Nov.2026.xlsx` | District, taluka, institute, location, vehicle number, type, status, GPS fitted | 3,144 ambulances on 102: 3,066 on road, 78 off road. GPS fitted on 2,171. |
+| `102 Ambulance Inventory Nov.2026.xlsx` | District, taluka, institute, location, vehicle number, type, status, off-road reason, GPS fitted | 3,144 ambulances on 102: 3,066 on road, 78 off road (53 under repair, 25 accident). GPS fitted on 2,171. |
 | `108 ambulance data.xlsx` | Vehicle number, district, base location, type, area | 940 ambulances on 108: 233 ALS, 707 BLS. No taluka, no road status. |
 | 108 base-location list (937 bases, in `Doc/`) | District, taluka, base | The taluka of each 108 base. |
 | `1-15 Nov 26.xlsx` (fuel card) | Vehicle number, date, litres, odometer | 4,064 fills. 1,594 ambulances on 102 bought fuel; none on 108. |
@@ -61,16 +61,25 @@ private unless the department agrees to publish it.
 - **District and taluka pickers**, above the map. Type a few letters and the list narrows; the taluka
   list follows the district. The map, the status and the lists all follow the selection, which is
   kept in the address (`?district=Pune&taluka=Haveli`).
-- **Current status** of the state, the district or the taluka: ambulances assigned, 102 on road, and the two
-  figures still awaited.
+- **Current status** of the state, the district or the taluka: ambulances assigned, 102 on road with
+  the reasons for those off road, and the two figures still awaited. The line above the figures names
+  the month of the inventory the road status comes from.
 - **Map**, one level at a time, so it never shows more than a few dozen marks:
   1. *State:* one circle per district. The number is its ambulances off road.
-  2. *District:* one circle per taluka, and a geofence only for each base that needs a look.
+  2. *District:* one circle per taluka. Each base that needs a look is a dot, and the area inside its
+     geofence is tinted. With eight or fewer such bases the geofences are also outlined.
   3. *Taluka:* every base as a dot. The area inside the geofences is tinted; a base that needs a look
-     has its geofence outlined. Select a dot for the base.
+     has its geofence outlined. Select a dot for the base and the reason it is off road.
+
+  Circles that would cover one another, or cover a base that needs a look, are moved apart on screen.
+  A thin line ties a moved circle to its true place.
 - **Colours:** green, every ambulance on road; amber, some off road; red, all off road; grey, road
   status not reported (all of 108 today).
-- **Talukas** of the district, and the **bases with an ambulance off road**. Selecting either moves the map.
+- **Districts, then talukas, worst first.** The table opens with the most ambulances off road at the
+  top and shows the share beside each count. It can be sorted by share or by name instead.
+- **Where to look first.** For the state: the ten talukas with the largest share of 102 ambulances
+  off road. For a district or a taluka: its bases with an ambulance off road, all-off-road bases
+  first, each with the reason. Selecting an entry moves the map.
 
 The geofence is 40 km by road. Road distance is taken as straight-line distance × 1.3, so the circle
 is drawn at 30.8 km.
@@ -87,11 +96,11 @@ replaces it.
 
 | | Assumption |
 |---|---|
-| A1 | **Where the bases are.** No list holds coordinates. Each base is placed by matching its village or town name against public place lists (OpenStreetMap and GeoNames) near its taluka: 2,887 of 3,575 bases matched by name, 680 sit at their taluka headquarters, 8 city bases at the district headquarters. Matches are by name only and have not been checked on the ground (`geocode_audit.csv`). |
+| A1 | **Where the bases are.** No list holds coordinates. Each base is placed by matching its village or town name against public place lists (OpenStreetMap and GeoNames) near its taluka: 2,902 of 3,574 bases matched by name; the other 672 sit at their taluka headquarters. Matches are by name only and have not been checked on the ground (`geocode_audit.csv`). |
 | A2 | **Road distance.** Straight-line distance × 1.3, so the 40 km geofence is drawn as a circle of 30.8 km. A routing source would replace this and needs a decision record first (ADR-001). |
-| A3 | **Taluka spellings.** The lists spell talukas differently. Spellings at least 85% alike within a district are treated as one taluka. Some true matches are still missed (410 talukas found; the state has fewer). |
-| A4 | **Taluka of a 108 base.** The 108 vehicle file has no taluka. It comes from the base-location list by base name (916 of 940). For the other 24 the nearest taluka headquarters is used. |
-| A5 | **Road status.** On road or off road is the Status column of the November 2026 inventory of 102 ambulances. It is the position on the day the inventory was filled, not today. The 108 file has no status column. |
+| A3 | **Taluka spellings.** The lists spell talukas differently (448 spellings). Each spelling is matched to the public list of talukas (GeoNames, third administrative level) inside its district, and spellings that mean one taluka are counted together under the department's own commonest spelling: 357 talukas. A spelling is accepted when it is an official name (346), differs by a few letters from one official name and no other (63), shares its words with one ("Vasai Virar" and "Vasai", 13), is a town inside a taluka (12), is the district's own name (9, taken as the taluka of the district town), or is in a short list of known other names (5, `TALUKA_ALIASES` in `geocode.py`). Every decision is in `taluka_matching.csv` and has not been checked by the department. |
+| A4 | **Taluka of a 108 base.** The 108 vehicle file has no taluka. It comes from the base-location list by base name. For the 16 bases not in that list the nearest taluka headquarters is used. A city base with no taluka is put in the taluka of the district town. |
+| A5 | **Road status and reason.** On road or off road is the Status column of the November 2026 inventory of 102 ambulances, and the reason is its Off Road Reason column. It is the position on the day the inventory was filled, not today. An off-road ambulance with no reason in the file is counted as "Reason not stated". The 108 file has no status column. |
 | A6 | **Fuel-card activity.** An ambulance counts as fuelled when its registration number is in the fuel-card file. Distance per day needs two odometer entries at least a day apart; entries that run backwards or imply more than 1,000 km a day are left out. Fuel outlets have no location in the file, so this is not position data. |
 
 **Added when hourly readings are supplied:**
@@ -123,7 +132,8 @@ page, `output/index.html`, is committed; every other file there is git-ignored:
 | `fleet.csv` | One row per ambulance: service, district, taluka, base, coordinates, road status. |
 | `fuel_by_vehicle.csv` | Fuel-card activity per vehicle. |
 | `geocode_audit.csv` | For each base: the place it was matched to and how close the spelling was. |
-| `merged_taluka_spellings.csv` | Which spellings were treated as the same taluka. |
+| `taluka_matching.csv` | Every taluka spelling in the lists: the taluka it was counted under, the official name, and how it was matched. |
+| `sources.json` | The month of the inventory the road status comes from. |
 | `places.csv` | Maharashtra place names with coordinates, from the two public downloads. |
 | `rejected_rows.csv` | Input rows that failed checks. |
 
@@ -185,7 +195,7 @@ Matching happens on this machine. No base name, village name or other fleet deta
 | `presence/geocode.py` | Places bases by village name against the public place lists. |
 | `presence/report.py`, `page_template.html` | Figures and the page. |
 | `presence/simulate.py` | Invents a week of readings, for the demonstration only. |
-| `tests/` | 49 tests on synthetic data. |
+| `tests/` | 60 tests on synthetic data. |
 
 ## Open questions
 
@@ -206,6 +216,7 @@ Not done here. When the feed is confirmed, the work would be:
 - A `RegisterImporter` for each file, so uploads keep preview, confirm, row errors and district scope.
 - Counts per month and district in `SnapshotService.COUNTS`; ratios stay out of `metric_snapshot`.
 - A row in `metric_definition` and a test that recomputes the figure.
-- Taluka spellings resolved by an alias table, as districts are today.
+- Taluka spellings resolved by an alias table, as districts are today. `taluka_matching.csv` is the
+  draft of that table, once the department has checked it.
 - A decision record for the road-distance source, and one for map tiles and the geocoding source
   (both are outside services, ADR-001).

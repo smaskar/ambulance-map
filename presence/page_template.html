@@ -12,7 +12,7 @@
     --text: #0b0b0b; --text-2: #52514e; --text-3: #7a7872;
     --warning: #fab219; --warning-wash: #fdf3d7; --info: #2a78d6; --info-wash: #e6f0fc; --focus: #2a78d6;
     /* Geofence colours. They sit on light map tiles in both themes, so they do not change in dark mode. */
-    --c0: #12924a; --c1: #df8600; --c2: #d03b3b; --c3: #77756e; --map-edge: #ffffff;
+    --c0: #12924a; --c1: #df8600; --c2: #d03b3b; --c3: #77756e; --map-edge: #ffffff; --map-ink: #3d3c38;
   }
   @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
@@ -74,19 +74,23 @@
   button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
                    border-radius: 8px; min-height: 44px; padding: 8px 12px; }
   button { cursor: pointer; }
+  select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+           border-radius: 8px; min-height: 44px; padding: 8px 10px; max-width: 100%; }
+  .sort { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
   button:hover { border-color: var(--text-3); }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .linkish { border: 0; background: none; padding: 0; min-height: 28px; color: inherit; text-align: left;
              font-weight: 600; text-decoration: underline; text-decoration-color: var(--text-3);
              text-underline-offset: 3px; }
-  /* A circle on the map standing for one district or one taluka. The hit area is 44px; the circle is smaller. */
-  .bubble { width: 44px; height: 44px; display: grid; place-items: center; position: relative; cursor: pointer; }
+  /* A circle on the map standing for one district or one taluka. The hit area is 40px; the circle is smaller.
+     Circles are kept at least that far apart (see spread), so no hit area covers another. */
+  .bubble { width: 40px; height: 40px; display: grid; place-items: center; position: relative; cursor: pointer; }
   .bubble i { font-style: normal; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 15px; display: grid;
               place-items: center; font-weight: 700; font-size: 13px; color: #fff; border: 2px solid var(--map-edge);
               box-shadow: 0 1px 4px rgba(0, 0, 0, .4); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .bubble.c1 i { color: #1a1206; }
   .bubble.dim { opacity: .45; }
-  .bubble b { position: absolute; top: 37px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  .bubble b { position: absolute; top: 35px; left: 50%; transform: translateX(-50%); white-space: nowrap;
               font-size: 11.5px; font-weight: 650; color: #0b0b0b; display: none;
               text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
   @media (min-width: 760px) { .bubble b { display: block; } }
@@ -147,13 +151,19 @@
   <div class="tiles" id="tiles"></div>
 
   <section class="card" aria-labelledby="h-table">
-    <h2 id="h-table"></h2>
-    <p class="note" id="table-note"></p>
+    <div class="head">
+      <div>
+        <h2 id="h-table"></h2>
+        <p class="note" id="table-note"></p>
+      </div>
+      <label class="sort" for="sort">Sort <select id="sort"></select></label>
+    </div>
     <table id="table"></table>
   </section>
 
   <section class="card" id="attention-card" aria-labelledby="h-attention">
     <h2 id="h-attention"></h2>
+    <p class="note" id="attention-note"></p>
     <ul class="plain" id="attention"></ul>
   </section>
 </main>
@@ -161,7 +171,7 @@
 <script>
 const DATA = /*DATA*/null;
 const SERVICES = ["102", "108", "104"];
-const [LAT, LON, TALUKA, NAME, LEVEL, SERVICE, COUNTS, COLOUR] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [LAT, LON, TALUKA, NAME, LEVEL, SERVICE, COUNTS, COLOUR, WHY] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 const num = (x) => x.toLocaleString("en-IN");
@@ -172,6 +182,13 @@ const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyV
 const PAINT = [0, 1, 2, 3].map((i) => cssVar("--c" + i));
 const dot = (colour, title) => { const n = el("span", null, "dot c" + colour); n.style.background = PAINT[colour]; if (title) n.title = title; return n; };
 DATA.talukas.forEach((t, i) => { t.i = i; });
+DATA.districts.forEach((d, i) => { d.i = i; });
+// Ambulances on 102 off road, and their share of the 102 fleet there. Only 102 has a road status.
+const off = (row) => (row.ks["102"] || [0, 0])[1];
+const offShare = (row) => row.n[0] ? off(row) / row.n[0] : 0;
+// "53 under repair, 25 accident": why ambulances are off road, as the inventory records it.
+const reasons = (why) => (why || []).map(([name, count]) => num(count) + " " + name.toLowerCase()).join(", ");
+const byName = (a, b) => (a.name || a.t).localeCompare(b.name || b.t);
 
 const query = new URLSearchParams(location.search);
 let district = DATA.districts.findIndex((d) => d.name === query.get("district"));  // -1 is every district
@@ -303,6 +320,7 @@ function choose(index) {
 }
 function chooseTaluka(index, keepView) {
   taluka = index;
+  if (index >= 0) district = DATA.talukas[index].d;
   remember();
   render(true);
   if (!keepView) $("h-map").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -322,7 +340,8 @@ function renderStatus() {
   $("status-title").textContent = (inTaluka ? g.t + ", " + DATA.districts[district].name : district < 0 ? "Maharashtra" : g.name) + ": current status";
   $("status-as-of").textContent = DATA.live
     ? "At the hourly check of " + DATA.check + "."
-    : "As of the latest files supplied. Road status is from the 102 inventory; it is not a live reading.";
+    : "Road status as recorded in the 102 inventory" + (DATA.statusAsOf ? " of " + DATA.statusAsOf : "") +
+      ". It is not a live reading.";
   const split = SERVICES.map((s, i) => g.n[i] ? s + ": " + num(g.n[i]) : (s === "104" ? "104: data awaited" : null)).filter(Boolean).join(" · ");
   const tiles = [tile("Ambulances assigned", num(total), split + " · " + (inTaluka ? num(bases) + (bases === 1 ? " base" : " bases") : num(g.talukas) + " talukas"))];
   if (DATA.live) {
@@ -342,7 +361,8 @@ function renderStatus() {
       if (!g.n[i]) return;
       const k = g.ks[s], known = k[0] + k[1];
       tiles.push(known
-        ? tile(s + " on road", pct(k[0], g.n[i]), num(k[0]) + " of " + num(g.n[i]) + " · " + num(k[1]) + " off road" + (k[2] ? " · " + num(k[2]) + " not stated" : ""))
+        ? tile(s + " on road", pct(k[0], g.n[i]), num(k[0]) + " of " + num(g.n[i]) + " · " + num(k[1]) + " off road" +
+            (g.why.length ? ": " + reasons(g.why) : "") + (k[2] ? " · " + num(k[2]) + " not stated" : ""))
         : tile(s + " road status", "Data awaited", "The " + s + " file lists vehicles and bases only", true));
     });
     tiles.push(tile("Inside 40 km and free, now", "Data awaited", "Needs hourly position and free or busy status", true));
@@ -364,7 +384,7 @@ function cell(content, numeric, small) {
 function roadCell(row) {
   const k = row.ks["102"];
   if (!k) return cell("–", true);
-  return cell(num(k[0]) + " of " + num(row.n[0]), true, k[1] ? num(k[1]) + " off road" : null);
+  return cell(num(k[0]) + " of " + num(row.n[0]), true, k[1] ? num(k[1]) + " off road · " + pct(k[1], row.n[0]) : null);
 }
 function nameCell(row, label, onClick, colour) {
   const td = el("td"), b = el("button", label, "linkish");
@@ -373,21 +393,38 @@ function nameCell(row, label, onClick, colour) {
   td.append(b);
   return td;
 }
+// The order of the table. Worst first by default, so the places needing attention are at the top.
+const SORTS = DATA.live
+  ? [["worst", "Furthest from the floor first"], ["name", "A to Z"]]
+  : [["count", "Most off road first"], ["share", "Largest share off road first"], ["name", "A to Z"]];
+let order = SORTS[0][0];
+SORTS.forEach(([value, text]) => { const o = el("option", text); o.value = value; $("sort").append(o); });
+$("sort").addEventListener("change", () => { order = $("sort").value; renderTable(); });
+function sorted(rows, all) {
+  const rules = {
+    name: byName,
+    count: (a, b) => off(b) - off(a) || offShare(b) - offShare(a) || byName(a, b),
+    share: (a, b) => offShare(b) - offShare(a) || off(b) - off(a) || byName(a, b),
+    worst: all ? (a, b) => (b.talukas - b.met) - (a.talukas - a.met) || byName(a, b)
+      : (a, b) => (a.share == null) - (b.share == null) || a.share - b.share || byName(a, b),
+  };
+  return rows.slice().sort(rules[order]);
+}
 function renderTable() {
   const table = $("table"), body = el("tbody"), all = district < 0;
   $("h-table").textContent = all ? "Districts" : "Talukas in " + DATA.districts[district].name;
   $("table-note").textContent = all ? "Select a district to see its talukas."
     : "Select a taluka to see its bases and geofences on the map.";
   const first = all ? "District" : "Taluka";
-  const rows = all ? DATA.districts : talukasHere();
-  const open = (row, i) => all ? () => choose(i) : () => chooseTaluka(row.i);
+  const rows = sorted(all ? DATA.districts : talukasHere(), all);
+  const open = (row) => all ? () => choose(row.i) : () => chooseTaluka(row.i);
   if (DATA.live) {
     table.replaceChildren(headRow(all
       ? [[first], ["Ambulances", 1], ["Talukas at " + share(DATA.rules.pooled) + "+", 1], ["108 floor met", 1]]
       : [[first], ["Ambulances", 1], ["Inside and free", 1], ["108", 1]]), body);
     rows.forEach((row, i) => {
       const tr = el("tr", null, !all && row.i === taluka ? "on" : ""), total = row.n[0] + row.n[1] + row.n[2];
-      tr.append(nameCell(row, all ? row.name : row.t, open(row, i), row.c), cell(num(total), true));
+      tr.append(nameCell(row, all ? row.name : row.t, open(row), row.c), cell(num(total), true));
       if (all) tr.append(cell(num(row.met) + " of " + num(row.talukas), true), cell(num(row.met108) + " of " + num(row.with108), true));
       else tr.append(cell(share(row.share), true, row.met ? "meets " + share(DATA.rules.pooled) : "below " + share(DATA.rules.pooled)),
         cell(share(row.share108), true, row.met108 == null ? null : row.met108 ? "meets " + share(DATA.rules.floor108) : "below " + share(DATA.rules.floor108)));
@@ -397,27 +434,49 @@ function renderTable() {
     table.replaceChildren(headRow([[first], ["102", 1], ["102 on road", 1], ["108", 1]]), body);
     rows.forEach((row, i) => {
       const tr = el("tr", null, !all && row.i === taluka ? "on" : "");
-      tr.append(nameCell(row, all ? row.name : row.t, open(row, i), row.c), cell(num(row.n[0]), true),
+      tr.append(nameCell(row, all ? row.name : row.t, open(row), row.c), cell(num(row.n[0]), true),
         roadCell(row), cell(num(row.n[1]), true));
       body.append(tr);
     });
   }
 }
+const MOST_LISTED = 10;
+function attentionItem(colour, legend, label, onClick, detail) {
+  const li = el("li"), b = el("button", label, "linkish");
+  b.type = "button"; b.addEventListener("click", onClick);
+  li.append(dot(colour, legend), b, el("div", detail, "note"));
+  return li;
+}
+// Every district: the talukas in the worst position, across the state. A district or a taluka: its bases
+// that need a look, worst first.
 function renderAttention() {
-  const card = $("attention-card"), list = $("attention");
-  if (district < 0) { card.hidden = true; return; }
-  const flagged = DATA.sites.filter((s) => (taluka >= 0 ? s[TALUKA] === taluka : DATA.talukas[s[TALUKA]].d === district)
-    && (s[COLOUR] === 1 || s[COLOUR] === 2));
-  card.hidden = false;
+  const list = $("attention"), note = $("attention-note");
+  if (district < 0) {
+    const short = DATA.live ? DATA.talukas.filter((t) => !t.met).sort((a, b) => a.share - b.share || total(b) - total(a) || byName(a, b))
+      : DATA.talukas.filter(off).sort((a, b) => offShare(b) - offShare(a) || off(b) - off(a) || byName(a, b));
+    $("h-attention").textContent = DATA.live ? "Talukas furthest below the " + share(DATA.rules.pooled) + " floor"
+      : "Talukas with the largest share of 102 ambulances off road";
+    note.textContent = !short.length ? "" : (short.length > MOST_LISTED ? "The first " + MOST_LISTED + " of " : "All ") + num(short.length) +
+      (DATA.live ? " talukas below the floor." : " talukas with an ambulance off road.") + " Select one to open it on the map.";
+    if (!short.length) { list.replaceChildren(el("li", DATA.live ? "None at this check." : "None in the inventory.", "note")); return; }
+    list.replaceChildren(...short.slice(0, MOST_LISTED).map((t) => attentionItem(t.c, DATA.talukaLegend[t.c],
+      t.t + ", " + DATA.districts[t.d].name, () => chooseTaluka(t.i),
+      DATA.live ? share(t.share) + " of " + num(total(t)) + " ambulances inside 40 km and free"
+        : num(off(t)) + " of " + num(t.n[0]) + " on 102 off road (" + pct(off(t), t.n[0]) + ") · " + reasons(t.why))));
+    return;
+  }
+  const short = (s) => DATA.live ? -s[COUNTS][0] : s[COUNTS][1];
+  const flagged = DATA.sites.filter((s) => (taluka >= 0 ? s[TALUKA] === taluka : DATA.talukas[s[TALUKA]].d === district) && troubled(s))
+    .sort((a, b) => b[COLOUR] - a[COLOUR] || short(b) - short(a) || a[NAME].localeCompare(b[NAME]));
   $("h-attention").textContent = DATA.live ? "Bases short of ambulances inside and free" : "Bases with an ambulance off road";
+  note.textContent = flagged.length ? "Select a base to see it and its geofence on the map." : "";
   if (!flagged.length) { list.replaceChildren(el("li", DATA.live ? "None at this check." : "None in the inventory.", "note")); return; }
   list.replaceChildren(...flagged.map((s) => {
-    const li = el("li"), total = s[COUNTS].reduce((a, b) => a + b, 0);
-    const b = el("button", s[NAME], "linkish");
-    b.type = "button"; b.addEventListener("click", () => focusSite(s));
-    const what = DATA.live ? num(s[COUNTS][0]) + " of " + num(total) + " inside and free" : num(s[COUNTS][1]) + " of " + num(total) + " off road";
-    li.append(dot(s[COLOUR], DATA.legend[s[COLOUR]]), b, el("div", s[SERVICE] + " · " + DATA.talukas[s[TALUKA]].t + " · " + what, "note"));
-    return li;
+    const count = s[COUNTS].reduce((a, b) => a + b, 0);
+    const what = DATA.live ? num(s[COUNTS][0]) + " of " + num(count) + " inside and free"
+      : num(s[COUNTS][1]) + " of " + num(count) + " off road" + (s[WHY].length ? " · " + reasons(s[WHY]) : "");
+    return attentionItem(s[COLOUR], DATA.legend[s[COLOUR]], s[NAME], () => focusSite(s),
+      s[SERVICE] + " · " + DATA.talukas[s[TALUKA]].t + " · " + what);
   }));
 }
 
@@ -426,7 +485,7 @@ function renderAttention() {
 // needs a look. Taluka: every base, with the area inside the geofences tinted. No level draws more than a
 // few dozen marks, which is what keeps the map readable.
 const troubled = (site) => site[COLOUR] === 1 || site[COLOUR] === 2;
-const MOST_RINGS = 8;  // beyond this, geofences on the district view overlap too much to read; dots only
+const MOST_RINGS = 8;  // beyond this, outlines on the district view overlap too much to read; the tint stays
 const sitesIn = (talukaIndex) => DATA.sites.filter((s) => s[TALUKA] === talukaIndex);
 const total = (row) => row.n[0] + row.n[1] + row.n[2];
 function figure(row, level) {  // the number inside a circle
@@ -444,9 +503,71 @@ function bubble(row, name, level, onClick, dim) {
   const box = el("div", null, "bubble c" + row.c + (dim ? " dim" : "")), pill = el("i", figure(row, level));
   pill.style.background = PAINT[row.c];
   box.append(pill, el("b", name));
-  const text = name + ": " + describe(row, level);
-  return L.marker([row.lat, row.lon], { icon: L.divIcon({ className: "", html: box, iconSize: [44, 44], iconAnchor: [22, 22] }),
-    title: text, alt: text, riseOnHover: true }).on("click", onClick).addTo(layer);
+  const text = name + ": " + describe(row, level), home = L.latLng(row.lat, row.lon);
+  const marker = L.marker(home, { icon: L.divIcon({ className: "", html: box, iconSize: [40, 40], iconAnchor: [20, 20] }),
+    title: text, alt: text, riseOnHover: true, zIndexOffset: [1000, 2000, 3000, 0][row.c] }).on("click", onClick).addTo(layer);
+  placed.push({ marker, home });
+  return marker;
+}
+/* Circles sit at the middle of their district or taluka, and neighbours can land on top of one another: on a
+   phone, half the districts were covered. They are nudged apart on screen until none covers another, or a
+   base that needs a look. A thin line ties a circle that moved to its true place. Worked out again after
+   every zoom or move, because distances on screen and the edge of the view change. */
+let placed = [], pins = [], leaders = null;
+function spread() {
+  if (!map || !map._loaded) return;
+  leaders.clearLayers();
+  if (!placed.length) return;
+  const named = window.matchMedia("(min-width: 760px)").matches;  // names are shown under the circles
+  const least = (named ? 58 : 40) + (DATA.live && district >= 0 ? 14 : 0), tall = named ? 52 : 40, clear = 27;
+  // Half the room each circle needs sideways: its own width, or its name's where names are shown.
+  const half = placed.map((p) => { const name = named && p.marker.getElement() && p.marker.getElement().querySelector("b");
+    return Math.max(least, name ? name.offsetWidth + 8 : 0) / 2; });
+  const at = placed.map((p) => map.latLngToLayerPoint(p.home));
+  const fixed = pins.map((point) => map.latLngToLayerPoint(point));
+  // A circle whose place is in view stays in view: it is not pushed off the edge of the map.
+  const corner = map.containerPointToLayerPoint([0, 0]), frame = map.getSize(), edge = 24;
+  const inView = at.map((q) => q.x >= corner.x && q.x <= corner.x + frame.x && q.y >= corner.y && q.y <= corner.y + frame.y);
+  for (let pass = 0; pass < 120; pass++) {
+    let moved = false;
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i + 1; j < at.length; j++) {
+        const wide = half[i] + half[j];
+        let dx = (at[j].x - at[i].x) / wide, dy = (at[j].y - at[i].y) / tall, gap = Math.hypot(dx, dy);
+        if (gap >= 1) continue;
+        if (gap < 0.01) { dx = Math.cos(i + j); dy = Math.sin(i + j); gap = 1; }  // same spot: any direction will do
+        const push = (1.02 - Math.min(gap, 1)) / 2 / gap;
+        at[i].x -= dx * push * wide; at[i].y -= dy * push * tall;
+        at[j].x += dx * push * wide; at[j].y += dy * push * tall;
+        moved = true;
+      }
+      for (const pin of fixed) {
+        let dx = at[i].x - pin.x, dy = at[i].y - pin.y, gap = Math.hypot(dx, dy);
+        if (gap >= clear) continue;
+        if (gap < 0.5) { dx = 0; dy = -1; gap = 1; }
+        at[i].x = pin.x + dx / gap * (clear + 1); at[i].y = pin.y + dy / gap * (clear + 1);
+        moved = true;
+      }
+      if (inView[i]) {
+        at[i].x = Math.min(Math.max(at[i].x, corner.x + edge), corner.x + frame.x - edge);
+        at[i].y = Math.min(Math.max(at[i].y, corner.y + edge), corner.y + frame.y - edge);
+      }
+    }
+    if (!moved) break;
+  }
+  placed.forEach((p, i) => {
+    const now = map.layerPointToLatLng(at[i]), far = map.latLngToLayerPoint(p.home).distanceTo(at[i]);
+    p.marker.setLatLng(now);
+    if (far < 14) return;
+    L.polyline([p.home, now], { color: cssVar("--map-ink"), weight: 1.2, opacity: 0.75, interactive: false }).addTo(leaders);
+    L.circleMarker(p.home, { radius: 2.5, stroke: false, fillColor: cssVar("--map-ink"), fillOpacity: 0.85, interactive: false }).addTo(leaders);
+  });
+}
+// The area inside one geofence, drawn solid in a pane that is itself see-through, so overlapping geofences
+// read as one flat area.
+function tint(site) {
+  L.circle([site[LAT], site[LON]], { radius: DATA.rules.ringKm * 1000, renderer: fenceRenderer, stroke: false,
+    fillColor: PAINT[site[COLOUR]], fillOpacity: 1, interactive: false }).addTo(fence);
 }
 function ring(site, strong, hollow) {
   return L.circle([site[LAT], site[LON]], { radius: DATA.rules.ringKm * 1000, color: PAINT[site[COLOUR]], weight: strong ? 3 : 2,
@@ -460,6 +581,7 @@ function popupFor(site) {
   const box = el("div"), row = DATA.talukas[site[TALUKA]];
   box.append(el("b", site[NAME]), el("div", row.t + ", " + DATA.districts[row.d].name + " · " + site[SERVICE]));
   site[COUNTS].forEach((count, i) => { if (count) box.append(el("div", DATA.states[i] + ": " + num(count))); });
+  if (site[WHY].length) box.append(el("div", "Reason off road: " + reasons(site[WHY])));
   if (site[LEVEL] === "taluka") box.append(el("div", "Village not found on the map lists; shown at the taluka headquarters."));
   if (site[LEVEL] === "district") box.append(el("div", "Taluka not found on the map lists; shown at the district headquarters."));
   return box;
@@ -493,9 +615,9 @@ function drawMap(refit) {
     legendRows(DATA.districtLegend, DATA.districts.map((d) => d.c), ["district", "districts"]);
   } else if (level === "district") {
     const flagged = DATA.sites.filter((s) => DATA.talukas[s[TALUKA]].d === district && troubled(s)).length;
-    $("map-note").textContent = "One circle for each taluka. The number is " + inside + ". " + (flagged > MOST_RINGS
-      ? num(flagged) + " bases need a look and are shown as dots."
-      : "A geofence is drawn only for a base that needs a look (" + num(flagged) + " here).") + " Select a taluka to see all its bases.";
+    $("map-note").textContent = "One circle for each taluka. The number is " + inside + ". " + (!flagged ? "No base here needs a look."
+      : "A dot is a base that needs a look (" + num(flagged) + " here); the tint is the area inside its geofence" +
+        (flagged > MOST_RINGS ? "." : ", outlined.")) + " Select a taluka to see all its bases.";
     legendRows(DATA.talukaLegend, talukasHere().map((t) => t.c), ["taluka", "talukas"]);
   } else {
     const row = DATA.talukas[taluka], bases = sitesIn(taluka);
@@ -508,6 +630,7 @@ function drawMap(refit) {
   if (highlight) { highlight.remove(); highlight = null; }
   layer.clearLayers();
   fence.clearLayers();
+  placed = []; pins = [];
   if (level === "state") {
     DATA.districts.forEach((d, i) => bubble(d, d.name, level, () => choose(i)));
     points = DATA.districts.map((d) => L.latLng(d.lat, d.lon));
@@ -515,21 +638,23 @@ function drawMap(refit) {
     const here = talukasHere();
     here.forEach((t) => { if (t.i !== taluka) bubble(t, t.t, "district", () => chooseTaluka(t.i, true), level === "taluka"); });
     if (level === "district") {
-      const flagged = DATA.sites.filter((s) => DATA.talukas[s[TALUKA]].d === district && troubled(s));
-      flagged.forEach((s) => { if (flagged.length <= MOST_RINGS) ring(s).addTo(layer); baseDot(s); });
+      // Amber first, then red, so the worse colour is the one left showing where geofences overlap.
+      const flagged = [1, 2].flatMap((c) => DATA.sites.filter((s) => DATA.talukas[s[TALUKA]].d === district && s[COLOUR] === c));
+      flagged.forEach((s) => { tint(s); if (flagged.length <= MOST_RINGS) ring(s, false, true).addTo(layer); baseDot(s); });
+      pins = flagged.map((s) => L.latLng(s[LAT], s[LON]));
       points = here.map((t) => L.latLng(t.lat, t.lon));
     } else {
       const bases = [3, 0, 1, 2].flatMap((c) => sitesIn(taluka).filter((s) => s[COLOUR] === c));  // trouble is drawn on top
-      // Drawn solid in a pane that is itself see-through, so overlapping geofences read as one flat area.
       // A base that needs a look gets an outline only, so one such base does not paint over the whole taluka.
-      bases.filter((s) => !troubled(s)).forEach((s) => L.circle([s[LAT], s[LON]], { radius: DATA.rules.ringKm * 1000,
-        renderer: fenceRenderer, stroke: false, fillColor: PAINT[s[COLOUR]], fillOpacity: 1, interactive: false }).addTo(fence));
+      bases.filter((s) => !troubled(s)).forEach(tint);
       bases.filter(troubled).forEach((s) => ring(s, false, true).addTo(layer));
       bases.forEach(baseDot);
+      pins = bases.map((s) => L.latLng(s[LAT], s[LON]));
       points = bases.flatMap((s) => { const b = L.latLng(s[LAT], s[LON]).toBounds(DATA.rules.ringKm * 2000); return [b.getNorthEast(), b.getSouthWest()]; });
     }
   }
   if (refit && points.length) map.fitBounds(L.latLngBounds(points).pad(level === "taluka" ? 0.02 : 0.12), { maxZoom: 11 });
+  spread();
 }
 (function startMap() {
   if (typeof L === "undefined") {
@@ -545,7 +670,9 @@ function drawMap(refit) {
   map.getPane("fence").style.opacity = 0.22;
   fenceRenderer = L.canvas({ pane: "fence", padding: 0.5 });
   fence = L.layerGroup().addTo(map);
+  leaders = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
+  map.on("moveend resize", spread);  // a zoom ends with a move
   map.on("popupclose", () => { if (highlight) { highlight.remove(); highlight = null; } });
   map.on("click", () => map.scrollWheelZoom.enable());
 })();

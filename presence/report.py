@@ -105,6 +105,19 @@ def _colour(counts: list[int], readings: bool) -> int:
     return 0 if counts[1] == 0 else 1 if counts[0] else 2
 
 
+def _ranked(counts: Counter) -> list[list]:
+    """Most common first; ties in alphabetical order, so the page reads the same on every build."""
+    return [[name, count] for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+
+
+def _as_of(fleet_path: Path) -> str | None:
+    """The month the road status was recorded, written by the prepare step beside the fleet file."""
+    path = fleet_path.with_name("sources.json")
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8")).get("road_status_as_of") or None
+
+
 class _Group:
     """Counts for one taluka, one district or the state."""
 
@@ -117,9 +130,12 @@ class _Group:
         self.areas = Counter()
         self.fuelled = Counter()
         self.km_per_day: list[float] = []
+        self.why = Counter()  # reason an ambulance is off road, as the inventory gives it
         self.lat = self.lon = 0.0
 
-    def add(self, ambulance, state: int, extra: dict, fuel: dict) -> None:
+    def add(self, ambulance, state: int, extra: dict, fuel: dict, reason: str = "") -> None:
+        if reason:
+            self.why[reason] += 1
         self.n[ambulance.service] += 1
         self.k[state] += 1
         self.k_service[ambulance.service][state] += 1
@@ -146,6 +162,7 @@ class _Group:
             "fuel": [self.fuelled[s] for s in SERVICES],
             "kmDay": [round(median(self.km_per_day)), len(self.km_per_day)]
             if len(self.km_per_day) >= MIN_FOR_MEDIAN else None,
+            "why": _ranked(self.why),
             "lat": round(self.lat / total, 4), "lon": round(self.lon / total, 4),
         }
 
@@ -187,12 +204,17 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
     for ambulance in fleet:
         extra, state = extras.get(ambulance.vehicle_no, {}), state_of(ambulance)
         key = (ambulance.district, ambulance.taluka)
+        # The reason comes from the inventory, so it is shown only while the inventory is the status source.
+        reason = (extra.get("off_road_reason") or "Reason not stated") if not live and state == 1 else ""
         for group in (whole, by_district[ambulance.district], by_taluka[key]):
-            group.add(ambulance, state, extra, fuel)
+            group.add(ambulance, state, extra, fuel, reason)
         place = (key, ambulance.base_name, round(ambulance.base_lat, 4), round(ambulance.base_lon, 4),
                  ambulance.service)
-        site = sites.setdefault(place, {"k": [0] * len(states), "level": extra.get("position_level") or "given"})
+        site = sites.setdefault(place, {"k": [0] * len(states), "level": extra.get("position_level") or "given",
+                                        "why": Counter()})
         site["k"][state] += 1
+        if reason:
+            site["why"][reason] += 1
 
     floor_108 = rules.floor_for("108")
     talukas = []
@@ -226,7 +248,7 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
     data = {
         "live": live, "simulated": simulated, "generated": datetime.now().strftime("%-d %b %Y"),
         "check": checks[-1].strftime("%a %-d %b %Y, %H:00") if live else None, "checks": len(checks),
-        "fuelPeriod": fuel_period,
+        "fuelPeriod": fuel_period, "statusAsOf": None if live else _as_of(fleet_path),
         "rules": {"radius": rules.radius_km, "factor": rules.road_factor, "pooled": rules.pooled_floor,
                   "floor108": floor_108, "ringKm": round(rules.radius_km / rules.road_factor, 1)},
         "states": states, "legend": CHECK_LEGEND if live else FLEET_LEGEND,
@@ -234,9 +256,9 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
         "districtLegend": CHECK_DISTRICT_LEGEND if live else FLEET_LEGEND,
         "state": state, "districts": districts, "talukas": talukas,
         # One per base and service: lat, lon, taluka, base name, how it was placed, service, ambulances by
-        # state, colour.
+        # state, colour, off-road reasons.
         "sites": [[place[2], place[3], taluka_index[place[0]], place[1], site["level"], place[4], site["k"],
-                   _colour(site["k"], live)]
+                   _colour(site["k"], live), _ranked(site["why"])]
                   for place, site in sorted(sites.items(), key=lambda item: item[0][:2])],
         "placed": dict(Counter(site["level"] for site in sites.values())),
         "badRows": len(fleet_errors) + len(reading_errors),
@@ -247,6 +269,10 @@ def build(fleet_path: Path, readings_path: Path | None, output: Path, rules: Rul
     header += [name.lower().replace(",", "").replace(" ", "_") for name in states]
     header += ["gps_fitted_102", "fuelled_in_period"]
     lines = [[district_names[t["d"]], t["t"], *t["n"], *t["k"], t["gps"][0], sum(t["fuel"])] for t in talukas]
+    if not live:
+        header.append("off_road_reasons")
+        for line, t in zip(lines, talukas):
+            line.append("; ".join(f"{name}: {count}" for name, count in t["why"]))
     if live:
         header += ["pooled_share_at_check", "pooled_met_at_check", "108_share_at_check", "108_met_at_check",
                    "pooled_hours_met_share", "108_hours_met_share", "simulated"]

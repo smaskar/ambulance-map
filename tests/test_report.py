@@ -14,13 +14,15 @@ from presence.fleet import EXTRA_COLUMNS
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 
-# vehicle_no, service, district, taluka, base, lat, lon, road status, placed, type, area, gps, taluka source
+# vehicle_no, service, district, taluka, base, lat, lon, road status, placed, type, area, gps, taluka source,
+# off-road reason
 FLEET = [
-    ["MH00AA0001", "102", "Exampur", "North", "PHC Alpha", 19.10, 75.20, "ON_ROAD", "place", "Ambulance", "", "YES", "list"],
-    ["MH00AA0002", "102", "Exampur", "North", "PHC Alpha", 19.10, 75.20, "OFF_ROAD", "place", "Ambulance", "", "NO", "list"],
-    ["MH00AA0003", "102", "Exampur", "South", "PHC Beta", 18.90, 75.10, "OFF_ROAD", "taluka", "Ambulance", "", "UNKNOWN", "list"],
-    ["MH00AA0004", "108", "Exampur", "North", "Alpha Rural Hospital", 19.12, 75.22, "UNKNOWN", "place", "BLS", "Rural", "", "list"],
-    ["MH00AA0005", "102", "Otherpur", "East", "PHC Gamma", 20.50, 77.00, "ON_ROAD", "place", "Ambulance", "", "YES", "list"],
+    ["MH00AA0001", "102", "Exampur", "North", "PHC Alpha", 19.10, 75.20, "ON_ROAD", "place", "Ambulance", "", "YES", "list", ""],
+    ["MH00AA0002", "102", "Exampur", "North", "PHC Alpha", 19.10, 75.20, "OFF_ROAD", "place", "Ambulance", "", "NO", "list", "Under repair"],
+    ["MH00AA0003", "102", "Exampur", "South", "PHC Beta", 18.90, 75.10, "OFF_ROAD", "taluka", "Ambulance", "", "UNKNOWN", "list", "Accident"],
+    ["MH00AA0004", "108", "Exampur", "North", "Alpha Rural Hospital", 19.12, 75.22, "UNKNOWN", "place", "BLS", "Rural", "", "list", ""],
+    ["MH00AA0005", "102", "Otherpur", "East", "PHC Gamma", 20.50, 77.00, "ON_ROAD", "place", "Ambulance", "", "YES", "list", ""],
+    ["MH00AA0006", "102", "Otherpur", "East", "PHC Delta", 20.52, 77.02, "OFF_ROAD", "place", "Ambulance", "", "YES", "list", ""],
 ]
 
 
@@ -50,8 +52,8 @@ class FleetOnlyTest(unittest.TestCase):
         self.assertNotIn("share", self.data["talukas"][0])
 
     def test_state_and_district_counts_come_from_the_inventory(self):
-        self.assertEqual(self.data["state"]["n"], [4, 1, 0])
-        self.assertEqual(self.data["state"]["k"], [2, 2, 1])  # on road, off road, not reported
+        self.assertEqual(self.data["state"]["n"], [5, 1, 0])
+        self.assertEqual(self.data["state"]["k"], [2, 3, 1])  # on road, off road, not reported
         exampur = next(d for d in self.data["districts"] if d["name"] == "Exampur")
         self.assertEqual((exampur["n"], exampur["k"], exampur["talukas"]), ([3, 1, 0], [1, 2, 1], 2))
         self.assertEqual(exampur["ks"], {"102": [1, 2, 0], "108": [0, 0, 1]})
@@ -68,13 +70,33 @@ class FleetOnlyTest(unittest.TestCase):
 
     def test_talukas_and_districts_carry_a_colour_and_a_position_for_their_map_circle(self):
         by_name = {t["t"]: t for t in self.data["talukas"]}
-        self.assertEqual((by_name["North"]["c"], by_name["South"]["c"], by_name["East"]["c"]), (1, 2, 0))
-        self.assertEqual({d["name"]: d["c"] for d in self.data["districts"]}, {"Exampur": 1, "Otherpur": 0})
-        self.assertEqual((by_name["East"]["lat"], by_name["East"]["lon"]), (20.5, 77.0))
+        self.assertEqual((by_name["North"]["c"], by_name["South"]["c"], by_name["East"]["c"]), (1, 2, 1))
+        self.assertEqual({d["name"]: d["c"] for d in self.data["districts"]}, {"Exampur": 1, "Otherpur": 1})
+        self.assertEqual((by_name["East"]["lat"], by_name["East"]["lon"]), (20.51, 77.01))
         self.assertEqual(self.data["talukaLegend"], report.FLEET_LEGEND)
+
+    def test_off_road_reasons_are_counted_at_every_level(self):
+        # An off-road ambulance with no reason in the inventory is counted as "Reason not stated", never dropped.
+        self.assertEqual(self.data["state"]["why"], [["Accident", 1], ["Reason not stated", 1], ["Under repair", 1]])
+        exampur = next(d for d in self.data["districts"] if d["name"] == "Exampur")
+        self.assertEqual(exampur["why"], [["Accident", 1], ["Under repair", 1]])
+        by_name = {t["t"]: t for t in self.data["talukas"]}
+        self.assertEqual((by_name["North"]["why"], by_name["South"]["why"]), ([["Under repair", 1]], [["Accident", 1]]))
+        reasons = {site[3]: site[8] for site in self.data["sites"]}
+        self.assertEqual(reasons["PHC Alpha"], [["Under repair", 1]])
+        self.assertEqual(reasons["PHC Gamma"], [])
+        for group in [self.data["state"], *self.data["districts"], *self.data["talukas"]]:
+            self.assertEqual(sum(count for _, count in group["why"]), group["k"][1])  # every off-road ambulance has one
+
+    def test_the_status_month_is_shown_only_when_the_prepare_step_recorded_it(self):
+        self.assertIsNone(self.data["statusAsOf"])
+        (self.output / "sources.json").write_text('{"road_status_as_of": "November 2026"}', encoding="utf-8")
+        report.build(self.output / "fleet.csv", None, self.output, Rules())
+        self.assertEqual(embedded(self.output / "index.html")["statusAsOf"], "November 2026")
 
     def test_fuel_is_counted_for_fleet_vehicles_only(self):
         self.assertEqual(self.data["state"]["fuel"], [2, 0, 0])
+        self.assertEqual(self.data["state"]["n"][0], 5)
         self.assertEqual(self.data["fuelPeriod"], "1 to 15 Nov 2026")  # the period of the whole file
         self.assertIsNone(self.data["state"]["kmDay"])  # one distance is too few for a median
 
@@ -88,6 +110,7 @@ class FleetOnlyTest(unittest.TestCase):
         north = next(row for row in rows if row["taluka"] == "North")
         self.assertEqual((north["ambulances_102"], north["on_road"], north["off_road"], north["status_not_reported"]),
                          ("2", "1", "1", "1"))
+        self.assertEqual(north["off_road_reasons"], "Under repair: 1")
 
 
 class WithReadingsTest(unittest.TestCase):
@@ -112,6 +135,8 @@ class WithReadingsTest(unittest.TestCase):
         self.assertEqual((north["c"], data["talukaLegend"][2]), (2, "Below the pooled floor"))
         south = next(t for t in data["talukas"] if t["t"] == "South Taluka")
         self.assertEqual(south["c"], 3)  # nothing heard from its only ambulance
+        # Reasons come from the inventory; with readings the inventory is not the status source.
+        self.assertEqual((data["state"]["why"], data["statusAsOf"]), ([], None))
 
     def test_outcomes_at_gives_each_ambulance_its_state_at_one_check(self):
         fleet = [Ambulance("A", "108", "D", "T", "Base", 19.0, 75.0), Ambulance("B", "102", "D", "T", "Base", 19.0, 75.0)]

@@ -1,7 +1,10 @@
 """Geocoding by village name, on an invented place list. No real data (SC-04)."""
 import unittest
 
+from collections import Counter
+
 from presence.engine import straight_km
+from presence.fleet import settle_talukas
 from presence.geocode import Geocoder, Place, name_key, place_from_base_name
 
 ANCHORS = {"Testpur": (19.00, 75.00), "Otherpur": (21.00, 79.00)}
@@ -83,6 +86,73 @@ class LocateTest(unittest.TestCase):
     def test_taluka_record_with_a_district_is_used_inside_that_district_only(self):
         self.assertEqual(self.geocoder.taluka_point("Testpur", "Betagaon").matched, "Betagaon")
         self.assertIsNone(self.geocoder.taluka_point("Otherpur", "Betagaon"))
+
+
+# An invented district with four official talukas. "Vasapur" is listed under two spellings at one position.
+TALUKAS = [
+    place("Vasapur", 19.40, 72.80, "adm3", "Coastpur"),
+    place("Wasapur", 19.40, 72.80, "adm3", "Coastpur"),
+    place("Dahapur", 19.97, 72.73, "adm3", "Coastpur"),
+    place("Dahegaon", 19.60, 73.20, "adm3", "Coastpur"),
+    place("Coastpur", 19.70, 72.77, "adm3", "Coastpur"),
+    place("Nalgaon", 19.42, 72.82),  # a town inside Vasapur taluka
+    place("Vasapur", 21.00, 79.00, "adm3", "Otherpur"),  # the same name in another district
+]
+TALUKA_ANCHORS = {"Coastpur": (19.70, 72.77), "Otherpur": (21.00, 79.00)}
+
+
+class TalukaMatchTest(unittest.TestCase):
+    """Department spellings of a taluka are matched to the public taluka list (README, assumption A3)."""
+
+    def setUp(self):
+        self.geocoder = Geocoder(TALUKAS, TALUKA_ANCHORS)
+
+    def matched(self, spelling):
+        taluka, how = self.geocoder.match_taluka("Coastpur", spelling)
+        return (taluka.names if taluka else None), how
+
+    def test_spellings_at_one_position_are_one_official_taluka(self):
+        self.assertEqual([t.names for t in self.geocoder.official_talukas("Coastpur")],
+                         [("Vasapur", "Wasapur"), ("Dahegaon",), ("Coastpur",), ("Dahapur",)])
+
+    def test_an_official_spelling_is_exact(self):
+        self.assertEqual(self.matched("WASAPUR"), (("Vasapur", "Wasapur"), "exact"))
+        self.assertEqual(self.matched("Vasapoor"), (("Vasapur", "Wasapur"), "exact"))  # oo and u are one sound
+
+    def test_a_few_letters_out_is_close(self):
+        self.assertEqual(self.matched("Vasapor"), (("Vasapur", "Wasapur"), "close"))
+
+    def test_an_added_word_is_part(self):
+        self.assertEqual(self.matched("Vasapur Virar"), (("Vasapur", "Wasapur"), "part"))
+
+    def test_the_districts_own_name_is_the_taluka_of_the_district_town(self):
+        self.assertEqual(self.matched("Coastpur HQ")[0], ("Coastpur",))
+        self.assertEqual(self.geocoder.district_town_taluka("Coastpur").names, ("Coastpur",))
+
+    def test_a_town_is_put_in_the_nearest_taluka(self):
+        self.assertEqual(self.matched("Nalgaon"), (("Vasapur", "Wasapur"), "nearby"))
+
+    def test_a_spelling_between_two_talukas_is_not_guessed(self):
+        # One letter from each of two talukas: it must not be given to either.
+        geocoder = Geocoder([place("Ramapur", 19.1, 75.1, "adm3", "Testpur"),
+                             place("Ramadur", 19.4, 75.4, "adm3", "Testpur")], ANCHORS)
+        self.assertEqual(geocoder.match_taluka("Testpur", "Ramaxur"), (None, "unmatched"))
+        self.assertEqual(geocoder.match_taluka("Testpur", "Ramapurr")[1], "close")
+
+    def test_an_unknown_name_is_reported_unmatched(self):
+        self.assertEqual(self.matched("Zzyzx"), (None, "unmatched"))
+
+    def test_spellings_of_one_taluka_share_one_name_and_every_spelling_is_reported(self):
+        spellings = {"Coastpur": Counter({"VASAPOR": 5, "VASAPUR VIRAR": 2, "WASAPUR": 1, "DAHAPUR": 4, "ZZYZX": 1})}
+        names, review, district_town = settle_talukas(spellings, self.geocoder)
+        # The officially spelt name wins over the commoner misspelling.
+        self.assertEqual({names["Coastpur"][s] for s in ("VASAPOR", "VASAPUR VIRAR", "WASAPUR")}, {"WASAPUR"})
+        self.assertEqual(names["Coastpur"]["ZZYZX"], "ZZYZX")  # kept as it is, not dropped
+        self.assertEqual(len(review), 5)
+        self.assertEqual({row[1]: row[5] for row in review},
+                         {"Vasapor": "close", "Vasapur Virar": "part", "Wasapur": "exact", "Dahapur": "exact",
+                          "Zzyzx": "unmatched"})
+        self.assertEqual(district_town["Coastpur"], "Coastpur")
 
 
 if __name__ == "__main__":

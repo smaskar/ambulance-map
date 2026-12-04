@@ -90,7 +90,8 @@ def invented_base_position(district: str, taluka: str, base: str) -> tuple[float
     return _offset(*centre, rng.uniform(0.0, 12.0), rng.uniform(0, 360))
 
 
-EXTRA_COLUMNS = ["inventory_status", "position_level", "vehicle_type", "area", "gps_fitted", "taluka_source"]
+EXTRA_COLUMNS = ["inventory_status", "position_level", "vehicle_type", "area", "gps_fitted", "taluka_source",
+                 "off_road_reason"]
 
 
 def _registration(value) -> str:
@@ -111,13 +112,70 @@ def _road_status(value) -> str:
     return "OFF_ROAD" if "OFF" in _text(value).upper() else "ON_ROAD"
 
 
+def _off_road_reason(status, reason) -> str:
+    """The inventory's 'Off Road Reason', in one spelling. Empty for an ambulance that is on road."""
+    if _road_status(status) != "OFF_ROAD":
+        return ""
+    text = _text(reason).lower()
+    if "repair" in text:
+        return "Under repair"
+    if "accident" in text:
+        return "Accident"
+    if text in ("fc", "f.c.", "f.c") or "fitness" in text:
+        return "Fitness certificate"
+    return text.capitalize() if text else "Reason not stated"
+
+
+def settle_talukas(spellings: dict[str, Counter], geocoder) -> tuple[dict[str, dict[str, str]], list[list]]:
+    """One name for every taluka spelling in the department's lists.
+
+    Each spelling is matched to the public list of talukas (README, assumption A3). Spellings that mean the same
+    official taluka share one name: the department's own commonest spelling of it. A spelling that matches no
+    official taluka is kept as it is and reported, so it can be looked at.
+    Returns district -> spelling -> name, one review row per spelling, and district -> the name of the taluka
+    of the district town (used for a city base whose taluka nothing else gives).
+    """
+    names: dict[str, dict[str, str]] = {}
+    review: list[list] = []
+    district_town: dict[str, str] = {}
+    for district, counter in sorted(spellings.items()):
+        matched = {spelling: geocoder.match_taluka(district, spelling) for spelling in counter}
+        groups: dict[object, list[str]] = defaultdict(list)
+        for spelling, (taluka, _how) in matched.items():
+            groups[taluka if taluka is not None else spelling].append(spelling)
+        names[district] = {}
+        town = geocoder.district_town_taluka(district)
+        if town is not None:
+            district_town[district] = town.names[0].title()
+            if town not in groups:
+                geocoder.set_taluka_point(district, district_town[district], town)
+        for taluka, members in groups.items():
+            # The name shown: an exactly official spelling if the lists use one, else the commonest.
+            shown = min(members, key=lambda item: (matched[item][1] != "exact", -counter[item], item))
+            for spelling in members:
+                names[district][spelling] = shown
+            if not isinstance(taluka, str):
+                geocoder.set_taluka_point(district, shown.title(), taluka)
+                if taluka == town:
+                    district_town[district] = shown.title()
+        for spelling in sorted(counter):
+            taluka, how = matched[spelling]
+            review.append([district, spelling.title(), counter[spelling], names[district][spelling].title(),
+                           taluka.names[0] if taluka is not None else "", how])
+    return names, review, district_town
+
+
 def _finish(raw: list[dict], skipped: Counter, geocoder) -> tuple[list[list], dict]:
     """Shared tail: settle taluka spellings, place every base, and number vehicles that have no number."""
     spellings: dict[str, Counter] = defaultdict(Counter)
     for record in raw:
         if record["taluka"]:
             spellings[record["district"]][record["taluka"]] += 1
-    names = {district: taluka_names(counter) for district, counter in spellings.items()}
+    if geocoder is None:  # no public list to match against: merge spellings that are alike
+        names, review = {district: taluka_names(counter) for district, counter in spellings.items()}, []
+        district_town = {}
+    else:
+        names, review, district_town = settle_talukas(spellings, geocoder)
     merged = sorted((district, spelling, name) for district, mapping in names.items()
                     for spelling, name in mapping.items() if spelling != name)
 
@@ -131,6 +189,9 @@ def _finish(raw: list[dict], skipped: Counter, geocoder) -> tuple[list[list], di
         else:
             # No taluka on record: use the taluka whose headquarters is nearest to where the base is found.
             name, taluka_source = _nearest_taluka(geocoder, district, record["names"], names[district]), "nearest"
+            if name == "Not Stated" and district in district_town:
+                # A city base found on no list: it is taken to be in the taluka of the district town.
+                name, taluka_source = district_town[district], "district town"
         if geocoder is None:
             (lat, lon), level = invented_base_position(district, name, base), "invented"
         else:
@@ -144,11 +205,13 @@ def _finish(raw: list[dict], skipped: Counter, geocoder) -> tuple[list[list], di
         levels[(service, level)] += 1
         vehicle_no = record.get("vehicle_no") or f"{service}-{counters[service]:04d}"
         rows.append([vehicle_no, service, district, name, base, round(lat, 5), round(lon, 5), record["status"], level,
-                     record.get("vehicle_type", ""), record.get("area", ""), record.get("gps", ""), taluka_source])
+                     record.get("vehicle_type", ""), record.get("area", ""), record.get("gps", ""), taluka_source,
+                     record.get("reason", "")])
 
     notes = {"counts": dict(counters), "skipped": dict(skipped), "merged_spellings": merged,
              "talukas": len({(row[2], row[3]) for row in rows}), "levels": dict(levels), "audit": audit,
-             "taluka_by_nearest": sum(1 for row in rows if row[-1] == "nearest")}
+             "taluka_matching": review,
+             "taluka_by_nearest": sum(1 for row in rows if row[-2] == "nearest")}
     return rows, notes
 
 
@@ -209,7 +272,7 @@ def build_fleet_from_drive(inventory_nov_xlsx: Path, data_108_xlsx: Path, list_1
     """Fleet from the department's shared Transport folder: real vehicle numbers for both services.
 
     102: the 'Ambulances' sheet of the November inventory (district, taluka, institute, location, vehicle
-         number, type, road status, GPS fitted). 'Vehicle User Name' and every other column are not read (SC-04).
+         number, type, road status and reason, GPS fitted). 'Vehicle User Name' and every other column are not read (SC-04).
     108: the vehicle file (reg_no, district, base_location, type, area). It has no taluka, so the taluka comes
          from the 937 base-location list by base name; where the name is not found, from the nearest taluka HQ.
     """
@@ -222,10 +285,13 @@ def build_fleet_from_drive(inventory_nov_xlsx: Path, data_108_xlsx: Path, list_1
     raw, skipped, seen = [], Counter(), set()
     workbook = load_workbook(inventory_nov_xlsx, read_only=True, data_only=True)
     sheet = next(ws for ws in workbook.worksheets if ws.title.strip().upper().startswith("AMBULANCES"))
-    # Columns: 3 District, 4 Taluka, 6 Institute Name, 7 Location, 8 Vehicle Number, 11 Type, 21 Status, 23 GPS.
+    # Columns: 3 District, 4 Taluka, 6 Institute Name, 7 Location, 8 Vehicle Number, 11 Type, 21 Status,
+    # 22 Off Road Reason, 23 GPS.
     for row in sheet.iter_rows(values_only=True):
         if not row or len(row) < 22 or not re.search(r"\d", str(row[8] or "")):
             continue  # header and blank rows
+        if "VEHICLE" in str(row[8]).upper():
+            continue  # the header gives an example number
         district, vehicle_no = district_name(row[3]), _registration(row[8])
         if district is None or not _text(row[4]):
             skipped["102 rows with unknown district or empty taluka"] += 1
@@ -237,7 +303,8 @@ def build_fleet_from_drive(inventory_nov_xlsx: Path, data_108_xlsx: Path, list_1
         base = ", ".join(part for part in (_text(row[6]), _text(row[7])) if part)
         raw.append({"service": "102", "district": district, "taluka": _text(row[4]).upper(), "base": base,
                     "status": _road_status(row[21]), "names": [_text(row[7])], "vehicle_no": vehicle_no,
-                    "vehicle_type": _text(row[11]), "gps": _gps(row[23] if len(row) > 23 else None)})
+                    "vehicle_type": _text(row[11]), "gps": _gps(row[23] if len(row) > 23 else None),
+                    "reason": _off_road_reason(row[21], row[22] if len(row) > 22 else None)})
 
     key = lambda value: re.sub(r"[^A-Z0-9]", "", _text(value).upper())
     talukas_by_base: dict[str, dict[str, str]] = defaultdict(dict)

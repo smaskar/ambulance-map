@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -37,6 +39,16 @@ def _one(pattern: str) -> Path:
     if len(matches) != 1:
         sys.exit(f"Expected one file matching Doc/{pattern}, found {len(matches)}.")
     return matches[0]
+
+
+def _month_in(file_name: str) -> str:
+    """'November 2026' from a name such as '102 Ambulance Inventory Nov.2026.xlsx'; empty when it has no month."""
+    months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+              "November", "December"]
+    found = re.search(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ ._-]*((?:19|20)\d{2})", file_name, re.I)
+    if not found:
+        return ""
+    return f"{next(m for m in months if m.lower().startswith(found.group(1).lower()))} {found.group(2)}"
 
 
 def gazetteer(_args) -> None:
@@ -82,11 +94,13 @@ def prepare(_args) -> None:
     drive = DOC / "drive-transport"
     if (drive / "102 Ambulance Inventory Nov.2026.xlsx").exists() and (drive / "108 ambulance data.xlsx").exists():
         print("Fleet source: the shared Transport folder (November inventory, 108 vehicle file).")
+        sources = {"road_status_as_of": _month_in("102 Ambulance Inventory Nov.2026.xlsx")}
         rows, notes = fleet_builder.build_fleet_from_drive(drive / "102 Ambulance Inventory Nov.2026.xlsx",
                                                            drive / "108 ambulance data.xlsx",
                                                            _one("Taluka*937*.xlsx"), geocoder)
     else:
         print("Fleet source: the older lists in Doc/ (no 108 vehicle numbers; ids are invented).")
+        sources = {"road_status_as_of": ""}
         rows, notes = fleet_builder.build_fleet(_one("1)*working*Ambulance*.xlsx"), _one("Taluka*937*.xlsx"),
                                                 geocoder)
     files.write_rows(OUTPUT / "fleet.csv", files.FLEET_COLUMNS + fleet_builder.EXTRA_COLUMNS, rows)
@@ -98,8 +112,14 @@ def prepare(_args) -> None:
     print(f"  positions: {dict(sorted(notes['levels'].items()))}")
     print(f"  skipped: {notes['skipped'] or 'none'}")
     print(f"  taluka spellings merged: {len(notes['merged_spellings'])}")
-    files.write_rows(OUTPUT / "merged_taluka_spellings.csv", ["district", "spelling", "treated_as"],
-                     notes["merged_spellings"])
+    unmatched = [row for row in notes["taluka_matching"] if row[5] == "unmatched"]
+    if unmatched:
+        print(f"  taluka spellings not found in the public taluka list: {len(unmatched)} (see taluka_matching.csv)")
+    files.write_rows(OUTPUT / "taluka_matching.csv",
+                     ["district", "spelling", "ambulances", "treated_as", "official_name", "how"],
+                     notes["taluka_matching"])
+    (OUTPUT / "merged_taluka_spellings.csv").unlink(missing_ok=True)  # replaced by taluka_matching.csv
+    (OUTPUT / "sources.json").write_text(json.dumps(sources, indent=1), encoding="utf-8")
 
 
 def fuel(_args) -> None:

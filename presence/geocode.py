@@ -96,6 +96,33 @@ class Located:
     similarity: float
 
 
+@dataclass(frozen=True)
+class Taluka:
+    """One taluka from the public list, with every spelling that list gives for it."""
+    names: tuple[str, ...]
+    lat: float
+    lon: float
+
+
+TALUKA_NAME_MATCH = 0.82  # a department spelling this close to an official name is that taluka ...
+TALUKA_NAME_MARGIN = 0.05  # ... provided no other taluka in the district is nearly as close
+TALUKA_LOOSE_MATCH = 0.70  # a looser match is accepted only when it stands well clear of every other taluka
+TALUKA_LOOSE_MARGIN = 0.15
+TALUKA_QUALIFIERS = {"RURAL", "URBAN", "GRAMIN", "CITY", "TALUKA", "TAHSIL", "HQ"}
+# Names the department uses that the public list spells quite differently. District, spelling -> official name.
+# In the application this would be an alias table, as districts have today.
+TALUKA_ALIASES = {
+    ("Chandrapur", "BHARMPURI"): "Brahmapuri", ("Gadchiroli", "WADSA"): "Desaiganj",
+    ("Mumbai", "MUMBAI CITY"): "Mumbai", ("Mumbai", "MUMBAI SUBURBAN"): "Mumbai Suburban District",
+    ("Satara", "JAWALI"): "Jaoli", ("Sindhudurg", "ORAS"): "Kudal", ("Sindhudurg", "OROS"): "Kudal",
+}
+
+
+def _word_keys(name: str) -> frozenset[str]:
+    words = (name_key(word) for word in re.findall(r"[A-Za-z]+", name) if word.upper() not in TALUKA_QUALIFIERS)
+    return frozenset(word for word in words if word)
+
+
 def load_places(path: Path) -> list[Place]:
     with open(path, newline="", encoding="utf-8") as handle:
         return [Place(row["name"], name_key(row["name"]), float(row["lat"]), float(row["lon"]), row["kind"],
@@ -137,6 +164,7 @@ class Geocoder:
         self._district_pools: dict[str, _Pool] = {}
         self._taluka_pools: dict[tuple[str, str], _Pool] = {}
         self._taluka_points: dict[tuple[str, str], Located | None] = {}
+        self._official: dict[str, list[Taluka]] = {}
 
     def _cell(self, lat: float, lon: float) -> tuple[int, int]:
         return int(lat // self.CELL), int(lon // self.CELL)
@@ -155,6 +183,80 @@ class Geocoder:
                 + [p for p in self.places if p.district == district
                    and straight_km(*anchor, p.lat, p.lon) > DISTRICT_RADIUS_KM])
         return self._district_pools[district]
+
+    def official_talukas(self, district: str) -> list[Taluka]:
+        """The talukas of a district in the public list. Spellings that share a position are one taluka."""
+        if district not in self._official:
+            groups: dict[tuple[float, float], list[str]] = defaultdict(list)
+            for place in self.places:
+                if place.kind == "adm3" and place.district == district:
+                    groups[(round(place.lat, 3), round(place.lon, 3))].append(place.name)
+            self._official[district] = [Taluka(tuple(sorted(set(names))), lat, lon)
+                                        for (lat, lon), names in sorted(groups.items())]
+        return self._official[district]
+
+    def match_taluka(self, district: str, spelling: str) -> tuple[Taluka | None, str]:
+        """Which official taluka a department spelling means, and how that was decided.
+
+        exact   the spelling is one of the official names
+        alias   the spelling is in TALUKA_ALIASES
+        close   it differs by a few letters from one official name and from no other
+        part    it shares its words with one official name ("Vasai Virar" and "Vasai")
+        nearby  it is a town or village; the taluka is the one whose headquarters is nearest
+        """
+        talukas = self.official_talukas(district)
+        alias = TALUKA_ALIASES.get((district, " ".join(re.findall(r"[A-Za-z]+", spelling)).upper()))
+        spelling = alias or spelling
+        letters = " ".join(re.findall(r"[A-Za-z]+", spelling)).upper()
+        key = name_key(spelling)
+        if not talukas or not key:
+            return None, "unmatched"
+        scored = sorted(((max(SequenceMatcher(None, key, name_key(name)).ratio() for name in taluka.names), index)
+                         for index, taluka in enumerate(talukas)), reverse=True)
+        best, runner_up = scored[0], scored[1] if len(scored) > 1 else (0.0, -1)
+        if best[0] >= 0.999:
+            return talukas[best[1]], "alias" if alias else "exact"
+        if best[0] >= TALUKA_NAME_MATCH and best[0] - runner_up[0] >= TALUKA_NAME_MARGIN:
+            return talukas[best[1]], "close"
+        # The district's own name ("Solapur HQ", "Ch. Sambhajinagar"): the taluka of the district town.
+        plain = " ".join(word for word in letters.split() if word not in TALUKA_QUALIFIERS)
+        town_names = {district.upper(), " ".join(re.findall(r"[A-Z]+", district.upper())),
+                      *DISTRICT_TOWN_NAMES.get(district, ())}
+        if plain in town_names or letters in town_names:
+            return self.district_town_taluka(district), "district town"
+        # Shared words, leaving out the district's name where it is only a label ("Khed_Pune").
+        words = _word_keys(spelling)
+        own = _word_keys(district)
+        if words - own:
+            words = words - own
+        sharing = [taluka for taluka in talukas
+                   if words and any(words <= _word_keys(name) or _word_keys(name) <= words
+                                    for name in taluka.names if _word_keys(name))]
+        if len(sharing) == 1:
+            return sharing[0], "part"
+        first_letters = {name_key(name)[:1] for name in talukas[best[1]].names}
+        if (best[0] >= TALUKA_LOOSE_MATCH and best[0] - runner_up[0] >= TALUKA_LOOSE_MARGIN
+                and key[:1] in first_letters):
+            return talukas[best[1]], "close"
+        found = self.locate(district, "", [re.sub(r"\([^)]*\)", " ", spelling)])
+        if found.level == "place":
+            nearest = min(talukas, key=lambda taluka: straight_km(found.lat, found.lon, taluka.lat, taluka.lon))
+            if straight_km(found.lat, found.lon, nearest.lat, nearest.lon) <= TALUKA_RADIUS_KM:
+                return nearest, "nearby"
+        return None, "unmatched"
+
+    def district_town_taluka(self, district: str) -> Taluka | None:
+        """The official taluka whose position is nearest the district headquarters."""
+        talukas = self.official_talukas(district)
+        if not talukas:
+            return None
+        anchor = self.anchors[district]
+        return min(talukas, key=lambda taluka: straight_km(*anchor, taluka.lat, taluka.lon))
+
+    def set_taluka_point(self, district: str, name: str, taluka: Taluka) -> None:
+        """Tell the geocoder where a taluka is, so bases are searched for around the right headquarters."""
+        self._taluka_points[(district, name)] = Located(taluka.lat, taluka.lon, "taluka", taluka.names[0], 1.0)
+        self._taluka_pools.pop((district, name), None)
 
     def taluka_point(self, district: str, taluka: str) -> Located | None:
         """The taluka headquarters, found by the taluka's own name inside the district."""
