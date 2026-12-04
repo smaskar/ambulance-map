@@ -70,18 +70,22 @@ one on the department's own lists.
   name as the NHM Maharashtra site gives it. The footer states the rule being piloted, where the
   figures come from, that vehicle numbers are masked, and that this is a pilot build and not an
   official publication. Use of the logo on a public site should be confirmed with the department.
-- **Top of the page**: the figures of the whole state as tiles, each with a thin bar where it is a
-  share (ambulances, and 102 on road against off road), one line naming the figures still awaited,
-  and two buttons: to the district picker, and to the bases that are off road. The same tiles appear
-  under the map for a district or taluka once one is chosen. On the demonstration the headline says
-  the movement is invented.
+- **Top of the page**: one sentence saying what "present" means and the 30% floor, then the figures
+  of the whole state as tiles, each with a thin bar where it is a share (ambulances, and 102 on road
+  against off road), one line naming the figures still awaited, and two buttons: to the district
+  picker, and to the bases that are off road. On a wide screen the words sit on the left and the
+  figures on the right. The same tiles appear under the map for a district or taluka once one is
+  chosen. On the demonstration the headline says the movement is invented, and on a phone the
+  "Simulated" mark sits beside the organisation so the name keeps one line.
 
 - **District and taluka pickers**, above the map. Type a few letters and the list narrows. The taluka
   picker appears beside the district picker once a district is chosen. The heading of the map names
   the place shown ("Palghar district"), with links above it back up to the district and the state.
   The map, the status and the lists all follow the selection, which is kept in the address
   (`?district=Pune&taluka=Haveli`). One line above the map says what a circle is and what selecting
-  it does; the longer explanation is folded under the map as "How to read this map".
+  it does; the longer explanation is folded under the map as "How to read this map". A district or
+  taluka chosen from a list further down the page brings the reader back to the map, where the name
+  of the place and the way back are.
 - **Current status** of the state, the district or the taluka: ambulances assigned, 102 on road with
   the reasons for those off road, and the two figures still awaited. The line above the figures names
   the month of the inventory the road status comes from.
@@ -96,18 +100,29 @@ one on the department's own lists.
   3. *Taluka:* the geofences of the taluka's bases, and every base as a dot. Select a dot for the
      base and the reason it is off road.
 
-  Point at the map, or tap it, and the geofence there is drawn with the details of its facility:
-  name, kind of facility, taluka and district, service, number and type of ambulances, their state
-  and the reason for any off road, whether GPS is fitted, whether the fuel card was used in the
-  period, the masked number of each ambulance, and how many geofences cover the same point. On the edge of an outlined geofence it is
-  that facility; elsewhere, the nearest one. The box of a base shows the same details. A short form
-  in the inventory ("PHC", "SDH") is spelt out where its meaning is certain (`FACILITY_KINDS` in
-  `report.py`).
+  Point at the map, or tap it, and the geofence there is drawn with a short box: the name of the
+  base, its service and taluka, how many ambulances it has and where they stand ("Off road (under
+  repair)"), and how many other bases are within 40 km of that point. On the edge of an outlined
+  geofence it is that base; elsewhere, the nearest one. The full details are in the box of a base,
+  opened by selecting its dot: kind of facility, taluka and district, service, number and type of
+  ambulances, their state and the reason for any off road, the masked number of each ambulance,
+  whether GPS is fitted and whether the fuel card was used in the period. A short form in the
+  inventory ("PHC", "SDH") is spelt out where its meaning is certain (`FACILITY_KINDS` in
+  `report.py`). On a phone that box opens below the zoom buttons, which used to cover its title.
+
+  Bases at the same spot (a village with a 102 and a 108 base, or several shown at a headquarters
+  town) are set side by side; before, one dot hid the others, which was a third of all bases. A base
+  with no road status is drawn hollow with a broken edge, as the legend draws it.
+
+  Under the counts, the legend says what the shading is (within 40 km by road of a base) and what a
+  ring is (the 40 km area of a base with an ambulance off road).
 
   Circles that would cover one another, or cover a base that needs a look, are moved apart on screen.
   A thin line ties a moved circle to its true place.
 - **Colours:** green, every ambulance on road; amber, some off road; red, all off road; grey, road
-  status not reported (all of 108 today).
+  status not reported (all of 108 today). A district, taluka or base with 108 ambulances only is
+  labelled "108 only, road status not reported", so that Mumbai, where 102 does not run, does not
+  read as a gap in what was reported.
 - **Districts, then talukas, as ranked bars, worst first.** One bar per district or taluka: the number
   of 102 ambulances off road, with the share and the reasons beside it. Places with none off road are
   named under the bars. It can be sorted by share or by name, and shown as a table instead. With
@@ -118,8 +133,8 @@ one on the department's own lists.
   the count of its cause, its share of all those not available as a bar, and then the districts (for
   the state) or the bases it applies to as ranked bars, most first. Every panel uses the same scale,
   so a bar in one compares with a bar in another. Selecting a row opens the district or shows the
-  base on the map. On a wide screen the panels sit side by side; on a phone only the first starts
-  open. The bar of the whole fleet that used to head this section is gone: it counted the 108 fleet,
+  base on the map. The heading names the district or taluka shown. The largest cause comes first. On
+  a wide screen the panels sit side by side; on a phone only the first starts open. The bar of the whole fleet that used to head this section is gone: it counted the 108 fleet,
   whose road status is not reported, and so read as if a quarter of the fleet were off the road.
 - **As a list**, folded under the panels. For the state: the ten talukas with the largest share of 102
   ambulances off road. For a district or a taluka: its bases with an ambulance off road,
