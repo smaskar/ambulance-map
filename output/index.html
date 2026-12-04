@@ -13,20 +13,21 @@
     --warning: #fab219; --warning-wash: #fdf3d7; --info: #2a78d6; --info-wash: #e6f0fc; --focus: #2a78d6;
     /* Geofence colours. They sit on light map tiles in both themes, so they do not change in dark mode. */
     --c0: #12924a; --c1: #df8600; --c2: #d03b3b; --c3: #77756e; --map-edge: #ffffff; --map-ink: #3d3c38;
+    --case: #2a78d6;  /* an ambulance working on a case: neither good nor bad */
   }
   @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
       color-scheme: dark;
       --page: #111110; --surface: #1a1a19; --line: #383835; --grid: #2a2a28;
       --text: #f0efec; --text-2: #c3c2b7; --text-3: #94938a;
-      --warning-wash: #3a2f10; --info-wash: #14263d; --focus: #3987e5;
+      --warning-wash: #3a2f10; --info-wash: #14263d; --focus: #3987e5; --case: #3987e5;
     }
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --page: #111110; --surface: #1a1a19; --line: #383835; --grid: #2a2a28;
     --text: #f0efec; --text-2: #c3c2b7; --text-3: #94938a;
-    --warning-wash: #3a2f10; --info-wash: #14263d; --focus: #3987e5;
+    --warning-wash: #3a2f10; --info-wash: #14263d; --focus: #3987e5; --case: #3987e5;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -112,6 +113,37 @@
   ul.plain { list-style: none; margin: 6px 0 0; padding: 0; }
   ul.plain li { padding: 7px 0; border-bottom: 1px solid var(--grid); }
   ul.plain li:last-child { border-bottom: 0; }
+  /* The cause board: one bar for what every ambulance of the selection is doing, then one lane per cause. */
+  .mixwrap { position: relative; margin: 14px 0 6px; }
+  .mixwrap.floored { margin-bottom: 26px; }
+  .mixbar { display: flex; gap: 2px; height: 8px; }
+  .mixbar span { min-width: 3px; border-radius: 4px; }
+  .floor { position: absolute; top: -5px; height: 18px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
+  .floor em { position: absolute; top: 19px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+              font-style: normal; font-size: 12px; color: var(--text-2); }
+  .lane { border-left: 4px solid var(--line); padding: 0 0 0 12px; margin-top: 12px; }
+  .lane[open] { padding-bottom: 6px; }
+  .lane-head { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 10px; min-height: 44px;
+               cursor: pointer; list-style: none; }
+  .lane-head b { font-size: 15.5px; }
+  .lane-head span, .lane p { color: var(--text-2); font-size: 13.5px; margin: 0; }
+  .lane-head::-webkit-details-marker { display: none; }
+  .lane-head::after { content: "▸"; margin-left: auto; color: var(--text-2); transition: transform .15s; }
+  .lane[open] > .lane-head::after { transform: rotate(90deg); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; border-radius: 22px; padding: 6px 14px;
+          text-align: left; font-weight: 600; max-width: 100%; }
+  .chip small { font-weight: 400; color: var(--text-2); font-size: 12.5px; }
+  .chip i { font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--grid);
+            border-radius: 10px; padding: 0 7px; font-size: 13px; }
+  .chip.more { font-weight: 400; color: var(--text-2); border-style: dashed; }
+  details.aslist { margin-top: 18px; border-top: 1px solid var(--grid); padding-top: 4px; }
+  details.aslist summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px;
+                           font-weight: 600; color: var(--text-2); list-style: none; }
+  details.aslist summary::-webkit-details-marker { display: none; }
+  details.aslist summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
+  details.aslist[open] summary::before { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { details.aslist summary::before, .lane-head::after { transition: none; } }
   .map { height: 560px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; background: var(--grid); }
   .map.mapless { height: auto; padding: 16px; color: var(--text-2); }
   .map .leaflet-tile-pane { filter: grayscale(1) contrast(0.9) opacity(0.75); }
@@ -161,10 +193,16 @@
     <table id="table"></table>
   </section>
 
-  <section class="card" id="attention-card" aria-labelledby="h-attention">
-    <h2 id="h-attention"></h2>
-    <p class="note" id="attention-note"></p>
-    <ul class="plain" id="attention"></ul>
+  <section class="card" id="attention-card" aria-labelledby="h-board">
+    <h2 id="h-board"></h2>
+    <p class="note" id="board-note"></p>
+    <div id="mix"></div>
+    <div id="lanes"></div>
+    <details class="aslist">
+      <summary><span>As a list: <span id="h-attention"></span></span></summary>
+      <p class="note" id="attention-note"></p>
+      <ul class="plain" id="attention"></ul>
+    </details>
   </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -480,6 +518,108 @@ function renderAttention() {
   }));
 }
 
+/* ---------- the cause board ---------- */
+// The long list of bases said the same thing on every row ("0 of 1"). The board answers what a reader asks
+// next: what is every ambulance here doing, and for those not available, why. One bar for the whole
+// selection, then one lane per cause holding the places it applies to. The list is kept under it.
+const STATE_PAINT = DATA.live ? [PAINT[0], cssVar("--case"), PAINT[1], PAINT[2], PAINT[3]] : [PAINT[0], PAINT[2], PAINT[3]];
+const unknownState = DATA.states.length - 1;  // "No reading" or "Status not reported": drawn hollow in legends
+// With readings, a cause is a state other than "inside and free", the ones to look at first. Without, a cause
+// is a reason the inventory gives for an ambulance being off road.
+const CHECK_CAUSES = [[2, "Away from its base, free or on a case."], [3, "Not running."],
+  [4, "Nothing received in the hour before the check."], [1, "Working near its base."]];
+function causes() {
+  if (DATA.live) return CHECK_CAUSES.map(([state, hint]) => ({ label: DATA.states[state], hint, paint: STATE_PAINT[state],
+    hollow: state === unknownState, ofRow: (row) => row.k[state], ofSite: (site) => site[COUNTS][state] }));
+  const find = (why, name) => ((why || []).find((entry) => entry[0] === name) || [name, 0])[1];
+  return group().why.map(([name]) => ({ label: name, hint: "", paint: PAINT[2], hollow: false,
+    ofRow: (row) => find(row.why, name), ofSite: (site) => find(site[WHY], name) }));
+}
+function swatch(paint, hollow) {
+  const n = el("span", null, "dot" + (hollow ? " c3" : ""));
+  n.style.background = paint;
+  return n;
+}
+function renderMix(g) {
+  const all = total(g), parts = g.k.map((count, i) => ({ count, name: DATA.states[i], paint: STATE_PAINT[i], hollow: i === unknownState }))
+    .filter((part) => part.count);
+  const wrap = el("div", null, "mixwrap" + (DATA.live ? " floored" : "")), bar = el("div", null, "mixbar"), legend = el("div", null, "legend");
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", parts.map((part) => part.name + ": " + num(part.count) + " (" + pct(part.count, all) + ")").join("; "));
+  parts.forEach((part) => {
+    const piece = el("span");
+    piece.style.flex = part.count + " 1 0"; piece.style.background = part.paint;
+    piece.title = part.name + ": " + num(part.count) + " of " + num(all) + " (" + pct(part.count, all) + ")";
+    bar.append(piece);
+    const row = el("div");
+    row.append(swatch(part.paint, part.hollow), document.createTextNode(part.name + ": "), el("b", num(part.count)),
+      document.createTextNode(" · " + pct(part.count, all)));
+    legend.append(row);
+  });
+  wrap.append(bar);
+  if (DATA.live) {  // the first part of the bar is "inside and free": it must reach this mark
+    const mark = el("span", null, "floor");
+    mark.style.left = 100 * DATA.rules.pooled + "%";
+    mark.append(el("em", share(DATA.rules.pooled) + " floor"));
+    wrap.append(mark);
+  }
+  $("mix").replaceChildren(wrap, legend);
+}
+const MOST_CHIPS = 12;
+// For the present selection: lanes the reader asked to see in full, and lanes they opened or closed by hand.
+let opened = new Set(), unfolded = new Map(), openedFor = "";
+function renderBoard() {
+  const g = group(), all = total(g), level = district < 0 ? "state" : taluka < 0 ? "district" : "taluka";
+  if (openedFor !== district + "/" + taluka) { opened = new Set(); unfolded = new Map(); openedFor = district + "/" + taluka; }
+  // On a wide screen every lane is open. On a phone only the first is, so the bar and the four counts fit one
+  // screen and the reader opens the cause they want.
+  const roomy = window.matchMedia("(min-width: 760px)").matches;
+  const short = DATA.live ? all - g.k[0] : off(g);
+  $("h-board").textContent = DATA.live ? "Why ambulances are not available" : "Why ambulances are off road";
+  $("board-note").textContent = DATA.live
+    ? num(g.k[0]) + " of " + num(all) + " ambulances are inside 40 km and free (" + pct(g.k[0], all) + ")." +
+      (short ? " The other " + num(short) + " are grouped below by what they were doing at the check." : "")
+    : (short ? num(short) + " of " + num(g.n[0]) + " ambulances on 102 are off road, grouped below by the reason in the inventory."
+        : g.n[0] ? "No ambulance on 102 is off road in the inventory." : "No ambulance on 102 here.") +
+      (g.n[1] ? " Road status of 108 is not reported." : "");
+  renderMix(g);
+  const here = level === "state" ? [] : DATA.sites.filter((s) => taluka >= 0 ? s[TALUKA] === taluka : DATA.talukas[s[TALUKA]].d === district);
+  $("lanes").replaceChildren(...causes().filter((cause) => cause.ofRow(g)).map((cause, index) => {
+    const items = (level === "state"
+      ? DATA.districts.map((d) => ({ count: cause.ofRow(d), label: d.name, sub: "", go: () => choose(d.i) }))
+      : here.map((s) => ({ count: cause.ofSite(s), label: s[NAME], go: () => focusSite(s),
+          sub: s[SERVICE] + (level === "district" ? " · " + DATA.talukas[s[TALUKA]].t : "") })))
+      .filter((item) => item.count).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    const lane = el("details", null, "lane"), head = el("summary", null, "lane-head"), chips = el("div", null, "chips");
+    lane.style.borderLeftColor = cause.paint;
+    lane.open = unfolded.has(cause.label) ? unfolded.get(cause.label) : roomy || index === 0;
+    lane.addEventListener("toggle", () => unfolded.set(cause.label, lane.open));
+    const places = level === "state" ? ["district", "districts"] : ["base", "bases"];
+    head.append(el("b", cause.label), el("span", num(cause.ofRow(g)) + (cause.ofRow(g) === 1 ? " ambulance" : " ambulances") +
+      (level === "state" ? " in " : " at ") + num(items.length) + " " + places[items.length === 1 ? 0 : 1]));
+    lane.append(head);
+    if (cause.hint) lane.append(el("p", cause.hint));
+    const whole = opened.has(cause.label) || items.length <= MOST_CHIPS + 2;
+    (whole ? items : items.slice(0, MOST_CHIPS)).forEach((item) => {
+      const chip = el("button", null, "chip");
+      chip.type = "button"; chip.addEventListener("click", item.go);
+      chip.append(el("span", item.label));
+      if (item.sub) chip.append(el("small", item.sub));
+      if (item.count > 1 || level === "state") chip.append(el("i", num(item.count)));
+      chip.setAttribute("aria-label", item.label + (item.sub ? ", " + item.sub : "") + ": " + num(item.count) +
+        (item.count === 1 ? " ambulance, " : " ambulances, ") + cause.label.toLowerCase());
+      chips.append(chip);
+    });
+    if (!whole) {
+      const more = el("button", "Show all " + num(items.length), "chip more");
+      more.type = "button"; more.addEventListener("click", () => { opened.add(cause.label); renderBoard(); });
+      chips.append(more);
+    }
+    lane.append(chips);
+    return lane;
+  }));
+}
+
 /* ---------- map: one level at a time ---------- */
 // State: one circle per district. District: one circle per taluka, and a geofence only for each base that
 // needs a look. Taluka: every base, with the area inside the geofences tinted. No level draws more than a
@@ -679,7 +819,7 @@ function drawMap(refit) {
 
 function render(refit) {
   syncDistrict(); syncTaluka();
-  renderStatus(); renderTable(); renderAttention(); drawMap(refit);
+  renderStatus(); renderTable(); renderBoard(); renderAttention(); drawMap(refit);
 }
 render(true);
 </script>

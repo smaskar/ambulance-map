@@ -77,9 +77,15 @@ private unless the department agrees to publish it.
   status not reported (all of 108 today).
 - **Districts, then talukas, worst first.** The table opens with the most ambulances off road at the
   top and shows the share beside each count. It can be sorted by share or by name instead.
-- **Where to look first.** For the state: the ten talukas with the largest share of 102 ambulances
-  off road. For a district or a taluka: its bases with an ambulance off road, all-off-road bases
-  first, each with the reason. Selecting an entry moves the map.
+- **Why ambulances are off road** (with hourly readings: **why ambulances are not available**). One
+  bar shows what every ambulance of the selection is doing; with readings it carries a mark at the
+  30% floor. Under it the ambulances that are not available are grouped by cause, one lane each: the
+  reason in the inventory today, or with readings outside 40 km, off road, no reading, and on a case
+  near base. A lane holds the districts (for the state) or the bases it applies to; selecting one
+  opens it. On a phone only the first lane starts open.
+- **As a list**, folded under the lanes. For the state: the ten talukas with the largest share of 102
+  ambulances off road. For a district or a taluka: its bases with an ambulance off road,
+  all-off-road bases first, each with the reason. Selecting an entry moves the map.
 
 The geofence is 40 km by road. Road distance is taken as straight-line distance × 1.3, so the circle
 is drawn at 30.8 km.
