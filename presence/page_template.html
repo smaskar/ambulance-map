@@ -42,7 +42,7 @@
   body { margin: 0; background: var(--page); color: var(--text);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 32px; }
-  h1 { font: 600 27px/1.18 var(--display); letter-spacing: -0.01em; margin: 0 0 10px; text-wrap: balance; }
+  h1 { font: 600 26px/1.18 var(--display); letter-spacing: -0.01em; margin: 0 0 12px; text-wrap: balance; }
   h2 { font: 600 19px/1.3 var(--display); margin: 0 0 4px; }
 
   /* Header and footer: one dark band each, the same on every page of the pilot. */
@@ -68,31 +68,29 @@
                   background: repeating-radial-gradient(circle at 96% -30px, transparent 0 39px, var(--grid) 39px 40.5px);
                   -webkit-mask-image: linear-gradient(to left, #000, transparent 72%);
                   mask-image: linear-gradient(to left, #000, transparent 72%); }
-  .lead .band-in { position: relative; padding-top: 22px; padding-bottom: 20px; }
-  .eyebrow { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0 0 8px; }
-  .lead .say { font-size: 15.5px; color: var(--text-2); max-width: 62ch; margin: 0 0 16px; }
-  .strip-title { font-size: 13.5px; color: var(--text-2); margin: 0 0 6px; }
-  .strip { display: flex; gap: 2px; height: 12px; max-width: 760px; }
-  .strip i { display: block; min-width: 5px; border-radius: 4px; transform-origin: left center; }
-  .strip-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; padding: 0; list-style: none;
-               font-size: 13.5px; color: var(--text-2); }
-  .strip-key b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .strip-key .dot { margin-right: 6px; }
-  .lead .sub { font-size: 13px; color: var(--text-3); margin: 14px 0 0; }
-  /* What the page covers, as four plain counts. */
-  .facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px 12px;
-           margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
-  .facts div { min-width: 0; display: flex; flex-direction: column-reverse; }  /* the count reads first */
-  .facts dd { margin: 0; font: 600 22px/1.15 var(--display); font-variant-numeric: lining-nums tabular-nums; }
-  .facts dt { font-size: 12.5px; color: var(--text-2); }
+  .lead .band-in { position: relative; padding-top: 18px; padding-bottom: 18px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0 0 4px; }
+  .lead .tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .lead .tile { background: var(--page); padding: 10px 12px; }
+  .awaiting { font-size: 13.5px; line-height: 1.45; color: var(--text-2); border: 1px dashed var(--text-3); border-radius: 10px;
+              padding: 8px 12px; margin: 0 0 14px; }
+  .awaiting b { color: var(--text); }
+  /* A thin bar under a figure: the parts of the whole the figure is taken from. */
+  .meter { display: flex; gap: 2px; height: 6px; margin: 6px 0 5px; }
+  .meter i { display: block; min-width: 4px; border-radius: 3px; }
+  .jump { display: flex; flex-wrap: wrap; gap: 8px; }
+  .jump a { flex: 1 1 150px; display: flex; align-items: center; justify-content: center; text-align: center;
+            min-height: 44px; padding: 8px 14px; border-radius: 8px; font-weight: 600; text-decoration: none;
+            color: var(--text); background: var(--surface); border: 1px solid var(--line); }
+  .jump a.main { color: var(--band-ink); background: var(--band); border-color: var(--band); }
+  .jump a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .lead .sub { font-size: 13px; color: var(--text-3); margin: 12px 0 0; }
   @media (prefers-reduced-motion: no-preference) {
-    .lead-main > *, .facts, .lead .sub { animation: rise .5s both cubic-bezier(.2, .7, .2, 1); }
-    .lead-main > :nth-child(2) { animation-delay: .06s; }
-    .lead-main > :nth-child(3) { animation-delay: .12s; }
-    .lead-main > :nth-child(4), .facts, .lead .sub { animation-delay: .18s; }
-    .strip i { animation: grow .7s .25s both cubic-bezier(.2, .7, .2, 1); }
+    html { scroll-behavior: smooth; }
+    .lead .band-in > * { animation: rise .45s both cubic-bezier(.2, .7, .2, 1); }
+    .lead .band-in > :nth-child(2) { animation-delay: .05s; }
+    .lead .band-in > :nth-child(n+3) { animation-delay: .1s; }
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-    @keyframes grow { from { transform: scaleX(0); } }
   }
 
   .colophon { margin-top: 8px; border-top: 3px solid var(--accent); font-size: 13.5px; line-height: 1.55; }
@@ -106,22 +104,15 @@
                     flex-wrap: wrap; gap: 4px 18px; justify-content: space-between; font-size: 12.5px; }
   .colophon .fine span { color: var(--band-ink-2); }
   @media (min-width: 600px) {
-    h1 { font-size: 36px; }
+    h1 { font-size: 34px; }
     .crest img { height: 48px; }
     .who .org .wide { display: inline; }
     .who .org .narrow { display: none; }
     .stage:not(.simulated) { display: inline-block; }
     .who .name { font-size: 22px; }
-    .lead .band-in { padding-top: 34px; padding-bottom: 28px; }
+    .lead .band-in { padding-top: 30px; padding-bottom: 26px; }
     .colophon .cols { grid-template-columns: 1.15fr 1.15fr .9fr; gap: 28px; }
-    .facts dd { font-size: 28px; }
-  }
-  @media (min-width: 900px) {
-    .lead .band-in { display: grid; grid-template-columns: minmax(0, 1fr) 250px; column-gap: 48px; align-items: end; }
-    .facts { grid-template-columns: 1fr 1fr; gap: 18px 20px; margin: 0; padding: 0 0 4px 28px; border-top: 0;
-             border-left: 1px solid var(--line); }
-    .facts dd { font-size: 34px; }
-    .lead .sub { grid-column: 1 / -1; }
+    .jump a { flex: 0 1 auto; }
   }
   p { margin: 0 0 10px; }
   .sub { color: var(--text-2); margin-bottom: 14px; }
@@ -131,14 +122,23 @@
   .banner { border: 1px solid var(--warning); border-left-width: 6px; background: var(--warning-wash);
             border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
   .banner strong { display: block; font-size: 16px; }
-  .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 12px;
-           margin: 4px 0 12px; max-width: 720px; }
+  /* The way back up from a district or a taluka. */
+  .path { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: -10px 0 -4px; font-size: 13.5px;
+          color: var(--text-3); }
+  .path button { border: 0; background: none; padding: 0; min-height: 44px; color: var(--focus); font-weight: 600;
+                 text-decoration: underline; text-underline-offset: 3px; }
+  /* One picker until a district is chosen, then the two side by side. */
+  .picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 12px; margin: 6px 0 10px; max-width: 720px; }
+  .picks.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  details.how { margin-top: 8px; }
+  details.how .note { margin: 0 0 8px; }
   /* A type-ahead picker: a text box that filters a list as you type. */
   .combo label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 2px; }
   .combo-box { position: relative; }
   .combo input { width: 100%; font: inherit; font-size: 16px; font-weight: 600; color: var(--text);
                  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-height: 44px;
-                 padding: 8px 46px 8px 12px; }
+                 padding: 8px 44px 8px 12px; text-overflow: ellipsis; }
+  .combo input:placeholder-shown { padding-right: 12px; }
   .combo input::placeholder { color: var(--text-3); font-weight: 400; }
   .combo input:disabled { background: var(--grid); }
   .combo-clear { position: absolute; right: 0; top: 0; width: 44px; min-height: 44px; padding: 0; border: 0;
@@ -222,23 +222,38 @@
   ul.plain { list-style: none; margin: 6px 0 0; padding: 0; }
   ul.plain li { padding: 7px 0; border-bottom: 1px solid var(--grid); }
   ul.plain li:last-child { border-bottom: 0; }
-  /* The cause board: one bar for what every ambulance of the selection is doing, then one lane per cause. */
-  .mixwrap { position: relative; margin: 14px 0 6px; }
-  .mixwrap.floored { margin-bottom: 26px; }
-  .mixbar { display: flex; gap: 2px; height: 8px; }
-  .mixbar span { min-width: 3px; border-radius: 4px; }
+  /* The cause board: one panel per cause, each a ranked list of the places it applies to. */
   .floor { position: absolute; top: -5px; height: 18px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
   .floor em { position: absolute; top: 19px; left: 50%; transform: translateX(-50%); white-space: nowrap;
               font-style: normal; font-size: 12px; color: var(--text-2); }
-  .lane { border-left: 4px solid var(--line); padding: 0 0 0 12px; margin-top: 12px; }
-  .lane[open] { padding-bottom: 6px; }
-  .lane-head { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 10px; min-height: 44px;
-               cursor: pointer; list-style: none; }
-  .lane-head b { font-size: 15.5px; }
-  .lane-head span, .lane p { color: var(--text-2); font-size: 13.5px; margin: 0; }
+  .lanes { display: grid; gap: 12px; margin-top: 12px; align-items: start; }
+  @media (min-width: 760px) { .lanes.many { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+  .lane { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--page); }
+  .lane[open] { padding-bottom: 10px; }
+  .lane-head { display: block; padding: 10px 0; cursor: pointer; list-style: none; }
   .lane-head::-webkit-details-marker { display: none; }
-  .lane-head::after { content: "▸"; margin-left: auto; color: var(--text-2); transition: transform .15s; }
-  .lane[open] > .lane-head::after { transform: rotate(90deg); }
+  .lane-top { display: flex; align-items: baseline; gap: 8px; }
+  .lane-top b { font-size: 15.5px; }
+  .lane-top b::after { content: "▸"; display: inline-block; margin-left: 8px; color: var(--text-2); font-weight: 400; transition: transform .15s; }
+  .lane[open] .lane-top b::after { transform: rotate(90deg); }
+  .lane-count { margin-left: auto; font-size: 22px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  /* How much of the whole this cause is. */
+  .lane-share { display: block; height: 8px; margin: 6px 0 5px; border-radius: 4px; background: var(--grid); overflow: hidden; }
+  .lane-share i { display: block; height: 100%; min-width: 4px; border-radius: 4px; }
+  .lane-sub, .lane p { display: block; color: var(--text-2); font-size: 13px; margin: 0; }
+  .lane p { margin-bottom: 6px; }
+  /* One place: its name, a bar on the scale shared by every panel, and its count. */
+  .lane-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(36px, 1fr) auto; gap: 10px; align-items: center;
+              width: 100%; min-height: 44px; padding: 5px 0; border: 0; border-top: 1px solid var(--grid); border-radius: 0;
+              background: none; text-align: left; }
+  .lane-row.plain { grid-template-columns: minmax(0, 1fr) auto; }
+  .lane-name { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+  .lane-name small { display: block; font-weight: 400; color: var(--text-2); font-size: 12.5px; }
+  .lane-row:hover .lane-name, .lane-row:focus-visible .lane-name { text-decoration: underline; text-underline-offset: 3px; }
+  .lane-bar { display: block; height: 8px; }
+  .lane-bar i { display: block; height: 100%; min-width: 4px; border-radius: 4px; }
+  .lane-value { min-width: 2ch; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .lane .chip.more { margin-top: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; border-radius: 22px; padding: 6px 14px;
           text-align: left; font-weight: 600; max-width: 100%; }
@@ -252,7 +267,7 @@
   details.aslist summary::-webkit-details-marker { display: none; }
   details.aslist summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
   details.aslist[open] summary::before { transform: rotate(90deg); }
-  @media (prefers-reduced-motion: reduce) { details.aslist summary::before, .lane-head::after { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { details.aslist summary::before, .lane-top b::after { transition: none; } }
   .map { height: 560px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; background: var(--grid); }
   .map.mapless { height: auto; padding: 16px; color: var(--text-2); }
   .map .leaflet-tile-pane { filter: grayscale(1) contrast(0.9) opacity(0.75); }
@@ -289,17 +304,11 @@
 </header>
 <section class="lead" aria-labelledby="headline">
   <div class="band-in">
-    <div class="lead-main">
-      <p class="eyebrow" id="eyebrow"></p>
-      <h1 id="headline"></h1>
-      <p class="say" id="say"></p>
-      <div>
-        <p class="strip-title" id="strip-title"></p>
-        <div class="strip" id="strip" role="img"></div>
-        <ul class="strip-key" id="strip-key"></ul>
-      </div>
-    </div>
-    <dl class="facts" id="facts"></dl>
+    <p class="eyebrow" id="eyebrow"></p>
+    <h1 id="headline"></h1>
+    <div class="tiles" id="lead-tiles"></div>
+    <p class="awaiting" id="awaiting" hidden></p>
+    <nav class="jump" id="jump" aria-label="On this page"></nav>
     <p class="sub" id="sub"></p>
   </div>
 </section>
@@ -307,20 +316,27 @@
   <div class="banner" id="banner" role="note" hidden></div>
 
   <section class="card" aria-labelledby="h-map">
+    <nav class="path" id="path" aria-label="Where you are" hidden></nav>
     <h2 id="h-map">Map</h2>
-    <div class="picks">
+    <div class="picks" id="picks">
       <div class="combo" id="pick-district"></div>
-      <div class="combo" id="pick-taluka"></div>
+      <div class="combo" id="pick-taluka" hidden></div>
     </div>
     <p class="note" id="map-note"></p>
     <div class="map" id="map"></div>
     <div class="legend" id="legend"></div>
-    <p class="note" id="ring-note"></p>
+    <details class="aslist how">
+      <summary><span>How to read this map</span></summary>
+      <p class="note" id="map-more"></p>
+      <p class="note" id="ring-note"></p>
+    </details>
   </section>
 
-  <h2 id="status-title"></h2>
-  <p class="note" id="status-as-of"></p>
-  <div class="tiles" id="tiles"></div>
+  <section id="status" aria-labelledby="status-title" hidden>
+    <h2 id="status-title"></h2>
+    <p class="note" id="status-as-of"></p>
+    <div class="tiles" id="tiles"></div>
+  </section>
 
   <section class="card" aria-labelledby="h-table">
     <div class="head">
@@ -340,8 +356,7 @@
   <section class="card" id="attention-card" aria-labelledby="h-board">
     <h2 id="h-board"></h2>
     <p class="note" id="board-note"></p>
-    <div id="mix"></div>
-    <div id="lanes"></div>
+    <div class="lanes" id="lanes"></div>
     <details class="aslist">
       <summary><span>As a list: <span id="h-attention"></span></span></summary>
       <p class="note" id="attention-note"></p>
@@ -403,7 +418,7 @@ let map = null, layer = null, fence = null, fenceRenderer = null, highlight = nu
 /* ---------- the parts that do not change ---------- */
 $("sub").textContent = (DATA.live
   ? "Status at " + DATA.check + " · " + num(DATA.checks) + " hourly checks read"
-  : "Fleet and road status from the department's own lists" + (DATA.fuelPeriod ? " · fuel card " + DATA.fuelPeriod : ""))
+  : "Road status from the 102 inventory" + (DATA.statusAsOf ? " of " + DATA.statusAsOf : "") + ", not a live reading")
   + " · prepared " + DATA.generated;
 // The only banner left is the warning on a demonstration built from invented readings.
 if (DATA.live && DATA.simulated) {
@@ -497,14 +512,14 @@ const syncDistrict = combo("pick-district", "District", {
   items: () => DATA.districts.map((d, i) => ({ value: i, text: d.name })),
   current: () => district, disabled: () => false,
   all: () => "All districts (" + DATA.districts.length + ")",
-  placeholder: () => "All districts. Type to search",
+  placeholder: () => "Search " + num(DATA.districts.length) + " districts",
   pick: (value) => choose(value),
 });
 const syncTaluka = combo("pick-taluka", "Taluka", {
   items: () => district < 0 ? [] : talukasHere().map((t) => ({ value: t.i, text: t.t })),
   current: () => taluka, disabled: () => district < 0,
   all: () => "All talukas (" + talukasHere().length + ")",
-  placeholder: () => district < 0 ? "Select a district first" : "All talukas. Type to search",
+  placeholder: () => district < 0 ? "Select a district first" : "All " + num(talukasHere().length) + " talukas",
   pick: (value) => chooseTaluka(value, true),
 });
 $("ring-note").textContent = "Point at the map, or tap it, for the facility whose geofence is there. " +
@@ -537,45 +552,69 @@ const group = () => taluka >= 0 ? DATA.talukas[taluka] : district < 0 ? DATA.sta
 const talukasHere = () => district < 0 ? DATA.talukas : DATA.talukas.filter((t) => t.d === district);
 
 /* ---------- status tiles ---------- */
-function tile(label, value, detail, awaited) {
+function tile(label, value, detail, awaited, meter) {
   const n = el("div", null, "tile");
-  n.append(el("div", label, "label"), el("div", value, "value" + (awaited ? " awaited" : "")), el("div", detail, "detail"));
+  n.append(el("div", label, "label"), el("div", value, "value" + (awaited ? " awaited" : "")));
+  if (meter) {  // [count, paint] for each part of the whole
+    const bar = el("div", null, "meter");
+    bar.setAttribute("aria-hidden", "true");  // the same numbers are in the line below
+    bar.append(...meter.filter(([count]) => count).map(([count, paint]) => {
+      const part = el("i");
+      part.style.flex = count + " 0 0";
+      part.style.background = paint;
+      return part;
+    }));
+    n.append(bar);
+  }
+  n.append(el("div", detail, "detail"));
   return n;
 }
-function renderStatus() {
-  const g = group(), total = g.n[0] + g.n[1] + g.n[2];
-  const inTaluka = taluka >= 0, bases = inTaluka ? DATA.sites.filter((s) => s[TALUKA] === taluka).length : 0;
-  $("status-title").textContent = (inTaluka ? g.t + ", " + DATA.districts[district].name : district < 0 ? "Maharashtra" : g.name) + ": current status";
-  $("status-as-of").textContent = DATA.live
-    ? "At the hourly check of " + DATA.check + "."
-    : "Road status as recorded in the 102 inventory" + (DATA.statusAsOf ? " of " + DATA.statusAsOf : "") +
-      ". It is not a live reading.";
-  const split = SERVICES.map((s, i) => g.n[i] ? s + ": " + num(g.n[i]) : (s === "104" ? "104: data awaited" : null)).filter(Boolean).join(" · ");
-  const tiles = [tile("Ambulances assigned", num(total), split + " · " + (inTaluka ? num(bases) + (bases === 1 ? " base" : " bases") : num(g.talukas) + " talukas"))];
+// The figures of the state, a district or a taluka. `brief` keeps each tile to a line or two, for the top of the page.
+function statusTiles(g, where) {
+  const total = g.n[0] + g.n[1] + g.n[2], rest = cssVar("--line");
+  const split = SERVICES.map((s, i) => g.n[i] ? s + ": " + num(g.n[i]) : (s === "104" && !where.brief ? "104: data awaited" : null)).filter(Boolean).join(" · ");
+  const spread = where.inTaluka ? num(where.bases) + (where.bases === 1 ? " base" : " bases") : num(g.talukas) + " talukas";
+  const tiles = [tile(where.brief ? "Ambulances" : "Ambulances assigned", num(total), where.brief ? split : split + " · " + spread)];
   if (DATA.live) {
     const k108 = g.ks["108"];
     tiles.push(tile("Inside 40 km and free", pct(g.k[0], total),
-      num(g.k[0]) + " of " + num(total) + " · floor " + share(DATA.rules.pooled)));
+      num(g.k[0]) + " of " + num(total) + " · floor " + share(DATA.rules.pooled), false, [[g.k[0], PAINT[0]], [total - g.k[0], rest]]));
     tiles.push(k108
-      ? tile("108 inside 40 km and free", pct(k108[0], g.n[1]), num(k108[0]) + " of " + num(g.n[1]) + " · floor " + share(DATA.rules.floor108))
+      ? tile("108 inside 40 km and free", pct(k108[0], g.n[1]), num(k108[0]) + " of " + num(g.n[1]) + " · floor " + share(DATA.rules.floor108),
+          false, [[k108[0], PAINT[0]], [g.n[1] - k108[0], rest]])
       : tile("108 inside 40 km and free", "Data awaited", "No 108 ambulance in this file", true));
-    tiles.push(inTaluka
+    tiles.push(where.inTaluka
       ? tile(share(DATA.rules.pooled) + " floor", g.met ? "Met" : "Not met",
           g.met108 == null ? "No 108 ambulance here" : "108 floor of " + share(DATA.rules.floor108) + (g.met108 ? " met" : " not met"))
       : tile("Talukas at " + share(DATA.rules.pooled) + " or more", num(g.met) + " of " + num(g.talukas),
-          "108 floor met in " + num(g.met108) + " of " + num(g.with108) + " talukas"));
+          "108 floor met in " + num(g.met108) + " of " + num(g.with108) + " talukas", false, [[g.met, PAINT[0]], [g.talukas - g.met, PAINT[2]]]));
   } else {
     SERVICES.forEach((s, i) => {
       if (!g.n[i]) return;
       const k = g.ks[s], known = k[0] + k[1];
       tiles.push(known
-        ? tile(s + " on road", pct(k[0], g.n[i]), num(k[0]) + " of " + num(g.n[i]) + " · " + num(k[1]) + " off road" +
-            (g.why.length ? ": " + reasons(g.why) : "") + (k[2] ? " · " + num(k[2]) + " not stated" : ""))
-        : tile(s + " road status", "Data awaited", "The " + s + " file lists vehicles and bases only", true));
+        ? tile(s + " on road", pct(k[0], g.n[i]), where.brief ? num(k[1]) + " off road of " + num(g.n[i])
+            : num(k[0]) + " of " + num(g.n[i]) + " · " + num(k[1]) + " off road" +
+              (g.why.length ? ": " + reasons(g.why) : "") + (k[2] ? " · " + num(k[2]) + " not stated" : ""),
+            false, [[k[0], PAINT[0]], [k[1], PAINT[2]], [k[2], PAINT[3]]])
+        : tile(s + " road status", "Data awaited", where.brief ? "Not in the " + s + " lists" : "The " + s + " file lists vehicles and bases only", true));
     });
-    tiles.push(tile("Inside 40 km and free, now", "Data awaited", "Needs hourly position and free or busy status", true));
+    tiles.push(tile("Inside 40 km and free" + (where.brief ? "" : ", now"), "Data awaited",
+      where.brief ? "Needs hourly positions" : "Needs hourly position and free or busy status", true));
   }
-  $("tiles").replaceChildren(...tiles);
+  return tiles;
+}
+function renderStatus() {
+  // The top of the page gives the figures of the state. This part appears once a district or taluka is chosen.
+  $("status").hidden = district < 0;
+  if (district < 0) return;
+  const g = group(), inTaluka = taluka >= 0, bases = inTaluka ? DATA.sites.filter((s) => s[TALUKA] === taluka).length : 0;
+  $("status-title").textContent = (inTaluka ? g.t + ", " + DATA.districts[district].name : g.name) + ": current status";
+  $("status-as-of").textContent = DATA.live
+    ? "At the hourly check of " + DATA.check + "."
+    : "Road status as recorded in the 102 inventory" + (DATA.statusAsOf ? " of " + DATA.statusAsOf : "") +
+      ". It is not a live reading.";
+  $("tiles").replaceChildren(...statusTiles(g, { inTaluka, bases }));
 }
 /* ---------- table ---------- */
 function headRow(cells) {
@@ -766,47 +805,21 @@ const STATE_PAINT = DATA.live ? [PAINT[0], cssVar("--case"), PAINT[1], PAINT[2],
 (function frame() {
   const all = DATA.state, total = all.n[0] + all.n[1] + all.n[2], bases = DATA.sites.length;
   const fleets = SERVICES.filter((s, i) => all.n[i]).join(" and ");
-  $("eyebrow").textContent = "Maharashtra · " + fleets + " ambulance fleets" + (DATA.statusAsOf ? " · lists of " + DATA.statusAsOf : "");
-  if (DATA.live) {
-    const finding = num(all.met) + " of " + num(all.talukas) + " talukas had " + share(DATA.rules.pooled) +
-      " or more of their ambulances inside " + DATA.rules.radius + " km and free";
-    const counts = "An ambulance counts when it is within " + DATA.rules.radius + " km by road of its own base and free to take a call.";
-    // A demonstration must not open with a figure that reads as a real result.
-    $("headline").textContent = DATA.simulated ? "How the hourly check reads, shown on invented movement." : finding + ".";
-    $("say").textContent = DATA.simulated
-      ? "In this invented run, " + finding + " at the check of " + DATA.check + ". " + counts + " No figure here describes a real place."
-      : "At the hourly check of " + DATA.check + ". " + counts;
-    $("strip-title").textContent = "All " + num(total) + " ambulances at that check";
-  } else {
-    $("headline").textContent = num(total) + " ambulances at " + num(bases) + " bases, each with a " + DATA.rules.radius + " km geofence.";
-    $("say").textContent = "The fleet and its road status, district by district and taluka by taluka, from the department's own lists. " +
-      "The share of ambulances inside the geofence and free each hour is not shown yet: it needs hourly positions, which are awaited.";
-    $("strip-title").textContent = "Road status of all " + num(total) + " ambulances";
-  }
-  const facts = [[DATA.districts.length, "districts"], [all.talukas, "talukas"]]
-    .concat(SERVICES.map((s, i) => [all.n[i], "on " + s]).filter(([count]) => count));
-  $("facts").replaceChildren(...facts.map(([count, label]) => {
-    const item = el("div");
-    item.append(el("dt", label), el("dd", num(count)));
-    return item;
-  }));
-  // One bar for the whole fleet. Each state has its label and count beside it, so colour is never the only cue.
-  const parts = DATA.states.map((label, i) => ({ label, count: all.k[i], paint: STATE_PAINT[i] })).filter((part) => part.count);
-  $("strip").setAttribute("aria-label", parts.map((part) => part.label + ": " + num(part.count)).join(", "));
-  $("strip").replaceChildren(...parts.map((part) => {
-    const bar = el("i");
-    bar.style.flex = part.count + " 0 0";
-    bar.style.background = part.paint;
-    bar.title = part.label + ": " + num(part.count);
-    return bar;
-  }));
-  $("strip-key").replaceChildren(...parts.map((part) => {
-    const row = el("li"), mark = el("span", null, "dot");
-    mark.style.background = part.paint;
-    row.append(mark, document.createTextNode(part.label + " "), el("b", num(part.count)),
-      document.createTextNode(" · " + pct(part.count, total)));
-    return row;
-  }));
+  $("eyebrow").textContent = "Maharashtra · " + fleets + " ambulance fleets";
+  $("headline").textContent = !DATA.live ? "Fleet and road status"
+    : DATA.simulated ? "The hourly check, shown on invented movement" : "Presence at the hourly check";
+  // Figures that exist are tiles. Figures still awaited share one line, so they do not crowd out the ones that exist.
+  const tiles = statusTiles(all, { brief: true }), awaited = tiles.filter((t) => t.querySelector(".awaited"));
+  $("lead-tiles").replaceChildren(...tiles.filter((t) => !awaited.includes(t)));
+  $("awaiting").hidden = !awaited.length;
+  $("awaiting").replaceChildren(el("b", "Data awaited: "), document.createTextNode(awaited.map((t) =>
+    t.querySelector(".label").textContent.toLowerCase() + " (" + t.querySelector(".detail").textContent.toLowerCase() + ")").join("; ") + "."));
+  // Two ways on from here: to a place, or to what needs a look.
+  const toMap = el("a", "Find a district", "main"), toBoard = el("a", DATA.live ? "What needs a look" : "See the " + num(off(all)) + " off road");
+  toMap.href = "#h-map";
+  toBoard.href = "#attention-card";
+  toMap.addEventListener("click", () => setTimeout(() => { const box = document.querySelector("#pick-district input"); if (box) box.focus({ preventScroll: true }); }, 0));
+  $("jump").replaceChildren(toMap, ...($("attention-card") ? [toBoard] : []));
 
   $("foot-rule").textContent = "An ambulance is present when it is within " + DATA.rules.radius + " km by road of its own base and free to take a call. " +
     "It is checked every hour, taluka by taluka, against all ambulances assigned there. Floor: " + share(DATA.rules.pooled) +
@@ -849,82 +862,68 @@ function swatch(paint, hollow) {
   n.style.background = paint;
   return n;
 }
-function renderMix(g) {
-  const all = total(g), parts = g.k.map((count, i) => ({ count, name: DATA.states[i], paint: STATE_PAINT[i], hollow: i === unknownState }))
-    .filter((part) => part.count);
-  const wrap = el("div", null, "mixwrap" + (DATA.live ? " floored" : "")), bar = el("div", null, "mixbar"), legend = el("div", null, "legend");
-  bar.setAttribute("role", "img");
-  bar.setAttribute("aria-label", parts.map((part) => part.name + ": " + num(part.count) + " (" + pct(part.count, all) + ")").join("; "));
-  parts.forEach((part) => {
-    const piece = el("span");
-    piece.style.flex = part.count + " 1 0"; piece.style.background = part.paint;
-    piece.title = part.name + ": " + num(part.count) + " of " + num(all) + " (" + pct(part.count, all) + ")";
-    bar.append(piece);
-    const row = el("div");
-    row.append(swatch(part.paint, part.hollow), document.createTextNode(part.name + ": "), el("b", num(part.count)),
-      document.createTextNode(" · " + pct(part.count, all)));
-    legend.append(row);
-  });
-  wrap.append(bar);
-  if (DATA.live) {  // the first part of the bar is "inside and free": it must reach this mark
-    const mark = el("span", null, "floor");
-    mark.style.left = 100 * DATA.rules.pooled + "%";
-    mark.append(el("em", share(DATA.rules.pooled) + " floor"));
-    wrap.append(mark);
-  }
-  $("mix").replaceChildren(wrap, legend);
-}
-const MOST_CHIPS = 12;
-// For the present selection: lanes the reader asked to see in full, and lanes they opened or closed by hand.
+const MOST_LANE_ROWS = { narrow: 5, roomy: 8 };
+// For the present selection: panels the reader asked to see in full, and panels they opened or closed by hand.
 let opened = new Set(), unfolded = new Map(), openedFor = "";
 function renderBoard() {
   const g = group(), all = total(g), level = district < 0 ? "state" : taluka < 0 ? "district" : "taluka";
   if (openedFor !== district + "/" + taluka) { opened = new Set(); unfolded = new Map(); openedFor = district + "/" + taluka; }
-  // On a wide screen every lane is open. On a phone only the first is, so the bar and the four counts fit one
-  // screen and the reader opens the cause they want.
-  const roomy = window.matchMedia("(min-width: 760px)").matches;
+  // On a wide screen every panel is open, side by side. On a phone only the first is; the others show their
+  // count and share, and open on a tap.
+  const roomy = window.matchMedia("(min-width: 760px)").matches, most = MOST_LANE_ROWS[roomy ? "roomy" : "narrow"];
   const short = DATA.live ? all - g.k[0] : off(g);
   $("h-board").textContent = DATA.live ? "Why ambulances are not available" : "Why ambulances are off road";
+  const open = level === "state" ? " Select a district to open it." : " Select a base to see it on the map.";
   $("board-note").textContent = DATA.live
-    ? num(g.k[0]) + " of " + num(all) + " ambulances are inside 40 km and free (" + pct(g.k[0], all) + ")." +
-      (short ? " The other " + num(short) + " are grouped below by what they were doing at the check." : "")
-    : (short ? num(short) + " of " + num(g.n[0]) + " ambulances on 102 are off road, grouped below by the reason in the inventory."
+    ? (short ? num(short) + " of " + num(all) + " ambulances were not inside 40 km and free at the check (" + pct(short, all) + ")." + open
+        : "Every ambulance here was inside 40 km and free at the check.")
+    : (short ? num(short) + " of " + num(g.n[0]) + " ambulances on 102 are off road (" + pct(short, g.n[0]) + ")." + open
         : g.n[0] ? "No ambulance on 102 is off road in the inventory." : "No ambulance on 102 here.") +
       (g.n[1] ? " Road status of 108 is not reported." : "");
-  renderMix(g);
   const here = level === "state" ? [] : DATA.sites.filter((s) => taluka >= 0 ? s[TALUKA] === taluka : DATA.talukas[s[TALUKA]].d === district);
-  $("lanes").replaceChildren(...causes().filter((cause) => cause.ofRow(g)).map((cause, index) => {
-    const items = (level === "state"
+  const lanes = causes().filter((cause) => cause.ofRow(g)).map((cause) => ({ cause, count: cause.ofRow(g),
+    items: (level === "state"
       ? DATA.districts.map((d) => ({ count: cause.ofRow(d), label: d.name, sub: "", go: () => choose(d.i) }))
       : here.map((s) => ({ count: cause.ofSite(s), label: s[NAME], go: () => focusSite(s),
           sub: s[SERVICE] + (level === "district" ? " · " + DATA.talukas[s[TALUKA]].t : "") })))
-      .filter((item) => item.count).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-    const lane = el("details", null, "lane"), head = el("summary", null, "lane-head"), chips = el("div", null, "chips");
-    lane.style.borderLeftColor = cause.paint;
+      .filter((item) => item.count).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) }));
+  // One scale for every panel, so a bar in one compares with a bar in another.
+  const longest = Math.max(1, ...lanes.flatMap((lane) => lane.items.map((item) => item.count)));
+  const places = level === "state" ? ["district", "districts"] : ["base", "bases"];
+  $("lanes").classList.toggle("many", lanes.length > 1);
+  $("lanes").replaceChildren(...lanes.map(({ cause, count, items }, index) => {
+    const lane = el("details", null, "lane"), head = el("summary", null, "lane-head");
     lane.open = unfolded.has(cause.label) ? unfolded.get(cause.label) : roomy || index === 0;
     lane.addEventListener("toggle", () => unfolded.set(cause.label, lane.open));
-    const places = level === "state" ? ["district", "districts"] : ["base", "bases"];
-    head.append(el("b", cause.label), el("span", num(cause.ofRow(g)) + (cause.ofRow(g) === 1 ? " ambulance" : " ambulances") +
-      (level === "state" ? " in " : " at ") + num(items.length) + " " + places[items.length === 1 ? 0 : 1]));
+    const top = el("span", null, "lane-top"), part = el("span", null, "lane-share"), fill = el("i");
+    top.append(el("b", cause.label), el("span", num(count), "lane-count"));
+    fill.style.width = 100 * count / short + "%"; fill.style.background = cause.paint;
+    part.append(fill);
+    head.append(top, part, el("span", pct(count, short) + " of the " + num(short) + (DATA.live ? " not available" : " off road") +
+      " · " + num(items.length) + " " + places[items.length === 1 ? 0 : 1], "lane-sub"));
     lane.append(head);
     if (cause.hint) lane.append(el("p", cause.hint));
-    const whole = opened.has(cause.label) || items.length <= MOST_CHIPS + 2;
-    (whole ? items : items.slice(0, MOST_CHIPS)).forEach((item) => {
-      const chip = el("button", null, "chip");
-      chip.type = "button"; chip.addEventListener("click", item.go);
-      chip.append(el("span", item.label));
-      if (item.sub) chip.append(el("small", item.sub));
-      if (item.count > 1 || level === "state") chip.append(el("i", num(item.count)));
-      chip.setAttribute("aria-label", item.label + (item.sub ? ", " + item.sub : "") + ": " + num(item.count) +
+    const whole = opened.has(cause.label) || items.length <= most + 2;
+    (whole ? items : items.slice(0, most)).forEach((item) => {
+      const row = el("button", null, "lane-row" + (longest > 1 ? "" : " plain")), name = el("span", item.label, "lane-name");
+      row.type = "button"; row.addEventListener("click", item.go);
+      if (item.sub) name.append(el("small", item.sub));
+      row.append(name);
+      if (longest > 1) {
+        const bar = el("span", null, "lane-bar"), length = el("i");
+        length.style.width = 100 * item.count / longest + "%"; length.style.background = cause.paint;
+        bar.append(length); row.append(bar);
+      }
+      row.append(el("span", num(item.count), "lane-value"));
+      row.setAttribute("aria-label", item.label + (item.sub ? ", " + item.sub : "") + ": " + num(item.count) +
         (item.count === 1 ? " ambulance, " : " ambulances, ") + cause.label.toLowerCase());
-      chips.append(chip);
+      lane.append(row);
     });
     if (!whole) {
       const more = el("button", "Show all " + num(items.length), "chip more");
       more.type = "button"; more.addEventListener("click", () => { opened.add(cause.label); renderBoard(); });
-      chips.append(more);
+      lane.append(more);
     }
-    lane.append(chips);
     return lane;
   }));
 }
@@ -1145,23 +1144,23 @@ function drawMap(refit) {
   let points = [];
   if (level === "state") {
     const flagged = DATA.sites.filter(troubled).length;
-    $("map-note").textContent = "One circle for each district. The number is " +
-      (DATA.live ? "its talukas below " + share(DATA.rules.pooled) : "its ambulances off road") +
-      ". The tint is the area inside the geofences of all " + num(DATA.sites.length) + " bases" +
-      (flagged && flagged <= MOST_OUTLINES.state ? "; an outline is the geofence of a base that needs a look (" + num(flagged) + ")" : "") +
-      ". Select a circle to open the district.";
+    $("map-note").textContent = "Select a circle to open its district. The number is " +
+      (DATA.live ? "its talukas below " + share(DATA.rules.pooled) : "its ambulances off road") + ".";
+    $("map-more").textContent = "One circle for each district. The tint is the area inside the geofences of all " + num(DATA.sites.length) + " bases" +
+      (flagged && flagged <= MOST_OUTLINES.state ? "; an outline is the geofence of a base that needs a look (" + num(flagged) + ")" : "") + ".";
     legendRows(DATA.districtLegend, DATA.districts.map((d) => d.c), ["district", "districts"]);
   } else if (level === "district") {
     const flagged = DATA.sites.filter((s) => DATA.talukas[s[TALUKA]].d === district && troubled(s)).length;
-    $("map-note").textContent = "One circle for each taluka. The number is " + inside +
-      ". The tint is the area inside the geofences of this district's bases. " + (!flagged ? "No base here needs a look."
-      : "A dot is a base that needs a look (" + num(flagged) + " here)" +
-        (flagged > MOST_OUTLINES.district ? "." : ", with its geofence outlined.")) + " Select a taluka to see all its bases.";
+    $("map-note").textContent = "Select a circle to open its taluka. The number is " + inside + ".";
+    $("map-more").textContent = "One circle for each taluka. The tint is the area inside the geofences of this district's bases. " +
+      (!flagged ? "No base here needs a look." : "A dot is a base that needs a look (" + num(flagged) + " here)" +
+        (flagged > MOST_OUTLINES.district ? "." : ", with its geofence outlined."));
     legendRows(DATA.talukaLegend, talukasHere().map((t) => t.c), ["taluka", "talukas"]);
   } else {
     const row = DATA.talukas[taluka], bases = sitesIn(taluka);
-    $("map-note").textContent = row.t + ": " + num(total(row)) + " ambulances at " + num(bases.length) +
-      " bases. The tint is the area inside a geofence; an outline is the geofence of a base that needs a look. Select a dot for the base.";
+    $("map-note").textContent = num(total(row)) + (total(row) === 1 ? " ambulance at " : " ambulances at ") + num(bases.length) +
+      (bases.length === 1 ? " base" : " bases") + ". Select a dot for the base.";
+    $("map-more").textContent = "Every base of the taluka is a dot. The tint is the area inside a geofence; an outline is the geofence of a base that needs a look.";
     legendRows(DATA.legend, bases.map((s) => s[COLOUR]), ["base", "bases"]);
   }
   if (!map) return;
@@ -1227,7 +1226,25 @@ function drawMap(refit) {
   map.on("mouseout zoomstart", () => { pointer = null; forgetFence(); });
 })();
 
+// The heading of the map names the place shown, with the way back up above it.
+function renderPlace() {
+  const d = district >= 0 ? DATA.districts[district] : null, t = taluka >= 0 ? DATA.talukas[taluka] : null;
+  $("h-map").textContent = t ? t.t + " taluka" : d ? d.name + " district" : "Map of Maharashtra";
+  const up = [];
+  if (d) up.push(["Maharashtra", () => choose(-1)]);
+  if (t) up.push([d.name, () => chooseTaluka(-1, true)]);
+  $("path").hidden = !up.length;
+  $("path").replaceChildren(...up.flatMap(([text, go]) => {
+    const back = el("button", text), then = el("span", "›");
+    back.type = "button"; back.addEventListener("click", go);
+    then.setAttribute("aria-hidden", "true");
+    return [back, then];
+  }));
+  $("pick-taluka").hidden = !d;
+  $("picks").classList.toggle("two", !!d);
+}
 function render(refit) {
+  renderPlace();
   syncDistrict(); syncTaluka();
   renderStatus(); renderTable(); renderBoard(); renderAttention(); drawMap(refit);
 }

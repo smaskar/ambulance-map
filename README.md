@@ -70,13 +70,18 @@ one on the department's own lists.
   name as the NHM Maharashtra site gives it. The footer states the rule being piloted, where the
   figures come from, that vehicle numbers are masked, and that this is a pilot build and not an
   official publication. Use of the logo on a public site should be confirmed with the department.
-- **Top of the page**: one sentence on what the page covers, one bar for the whole fleet by state
-  (each state with its label, count and share), and four counts: districts, talukas, ambulances on
-  102 and on 108. On the demonstration the headline says the movement is invented before any figure.
+- **Top of the page**: the figures of the whole state as tiles, each with a thin bar where it is a
+  share (ambulances, and 102 on road against off road), one line naming the figures still awaited,
+  and two buttons: to the district picker, and to the bases that are off road. The same tiles appear
+  under the map for a district or taluka once one is chosen. On the demonstration the headline says
+  the movement is invented.
 
-- **District and taluka pickers**, above the map. Type a few letters and the list narrows; the taluka
-  list follows the district. The map, the status and the lists all follow the selection, which is
-  kept in the address (`?district=Pune&taluka=Haveli`).
+- **District and taluka pickers**, above the map. Type a few letters and the list narrows. The taluka
+  picker appears beside the district picker once a district is chosen. The heading of the map names
+  the place shown ("Palghar district"), with links above it back up to the district and the state.
+  The map, the status and the lists all follow the selection, which is kept in the address
+  (`?district=Pune&taluka=Haveli`). One line above the map says what a circle is and what selecting
+  it does; the longer explanation is folded under the map as "How to read this map".
 - **Current status** of the state, the district or the taluka: ambulances assigned, 102 on road with
   the reasons for those off road, and the two figures still awaited. The line above the figures names
   the month of the inventory the road status comes from.
@@ -107,13 +112,16 @@ one on the department's own lists.
   of 102 ambulances off road, with the share and the reasons beside it. Places with none off road are
   named under the bars. It can be sorted by share or by name, and shown as a table instead. With
   hourly readings the bar is the share inside 40 km and free, against a mark at the 30% floor.
-- **Why ambulances are off road** (with hourly readings: **why ambulances are not available**). One
-  bar shows what every ambulance of the selection is doing; with readings it carries a mark at the
-  30% floor. Under it the ambulances that are not available are grouped by cause, one lane each: the
-  reason in the inventory today, or with readings outside 40 km, off road, no reading, and on a case
-  near base. A lane holds the districts (for the state) or the bases it applies to; selecting one
-  opens it. On a phone only the first lane starts open.
-- **As a list**, folded under the lanes. For the state: the ten talukas with the largest share of 102
+- **Why ambulances are off road** (with hourly readings: **why ambulances are not available**). The
+  ambulances that are not available are grouped by cause, one panel each: the reason in the inventory
+  today, or with readings outside 40 km, off road, no reading, and on a case near base. A panel gives
+  the count of its cause, its share of all those not available as a bar, and then the districts (for
+  the state) or the bases it applies to as ranked bars, most first. Every panel uses the same scale,
+  so a bar in one compares with a bar in another. Selecting a row opens the district or shows the
+  base on the map. On a wide screen the panels sit side by side; on a phone only the first starts
+  open. The bar of the whole fleet that used to head this section is gone: it counted the 108 fleet,
+  whose road status is not reported, and so read as if a quarter of the fleet were off the road.
+- **As a list**, folded under the panels. For the state: the ten talukas with the largest share of 102
   ambulances off road. For a district or a taluka: its bases with an ambulance off road,
   all-off-road bases first, each with the reason. Selecting an entry moves the map.
 
