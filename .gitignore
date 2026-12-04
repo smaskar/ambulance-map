@@ -1,5 +1,7 @@
-# Source files from the department and everything built from them: never committed.
+# Source files from the department and everything built from them: never committed,
+# except the built page itself, which carries base names and counts but no registration numbers.
 Doc/
-output/
+output/*
+!output/index.html
 __pycache__/
 .DS_Store

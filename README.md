@@ -53,7 +53,10 @@ It shows that an ambulance moved, not how far from its base it went.
 
 ## The page
 
-`output/index.html`:
+`output/index.html`. The copy in this repository was built on 4 Dec 2026. Download it and open it in
+a browser; it needs an internet connection for the map. It holds the real base names, positions and
+counts of the department's fleet, and no registration numbers or staff details. Keep the repository
+private unless the department agrees to publish it.
 
 - **District and taluka pickers**, above the map. Type a few letters and the list narrows; the taluka
   list follows the district. The map, the status and the lists all follow the selection, which is
@@ -110,8 +113,8 @@ python3 run.py all
 python3 -m unittest discover -s tests -t .
 ```
 
-`run.py all` runs `gazetteer`, `prepare`, `fuel` and `report`, and writes to `output/`, which the
-repository ignores:
+`run.py all` runs `gazetteer`, `prepare`, `fuel` and `report`, and writes to `output/`. Only the built
+page, `output/index.html`, is committed; every other file there is git-ignored:
 
 | File | What it is |
 |---|---|
